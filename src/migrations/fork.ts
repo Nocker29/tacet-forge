@@ -14,11 +14,12 @@
 import { DATA_VERSION_KEY } from "./index";
 import { hasPersistedUserData, type Migration } from "./types";
 import addOptimizerProtection from "./fork/001_addOptimizerProtection";
+import addWeaponInventory from "./fork/002_addWeaponInventory";
 
 export const FORK_DATA_VERSION_KEY = "tacetForgeDataVersion";
-export const CURRENT_FORK_DATA_VERSION = 1;
+export const CURRENT_FORK_DATA_VERSION = 2;
 
-const forkMigrations: Migration[] = [addOptimizerProtection];
+const forkMigrations: Migration[] = [addOptimizerProtection, addWeaponInventory];
 
 /**
  * The fork's first release stamped upstream's data version as 10 for its own

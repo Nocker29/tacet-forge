@@ -9,6 +9,13 @@ import {
   listProtectionCandidates,
   readProtectionState,
 } from "../echoes/optimizerProtection";
+import { randomString } from "../utils/strings";
+import {
+  normalizeRefinement,
+  normalizeWeaponLevel,
+  weaponHolder,
+  weaponHolders,
+} from "../weapons/weaponInventory";
 
 export const useInventoryStore = defineStore("inventory", {
   state: () => ({
@@ -19,6 +26,9 @@ export const useInventoryStore = defineStore("inventory", {
     // Tacet Forge protected characters: { donors: string[] } (see
     // src/echoes/optimizerProtection.ts). null until first set or migrated.
     optimizerProtection: null,
+    // Tacet Forge: owned weapons, one entry per copy:
+    // { weaponId, weapon, refinement, level, equippedBy } (src/weapons/weaponInventory.ts).
+    weapons: [],
   }),
   getters: {
     /** echoId → characters holding it (equipped or via their assigned preset). */
@@ -30,6 +40,8 @@ export const useInventoryStore = defineStore("inventory", {
      * (fork migration 1 / ensureOptimizerProtection) — never at runtime, since
      * the optimizer UIs still write that field on every save.
      */
+    /** weaponId → character holding that copy (see weaponHolder). */
+    weaponHolders: (state) => weaponHolders(state.weapons ?? [], useCharacterStore().characters),
     optimizerDonors: (state) => readProtectionState(state.optimizerProtection)?.donors ?? [],
     /** Characters shown in the protection picker for `character`. */
     protectionCandidates() {
@@ -151,6 +163,58 @@ export const useInventoryStore = defineStore("inventory", {
     },
   },
   actions: {
+    /** Adds an owned weapon copy; returns it. Identical copies are fine (no duplicate check). */
+    addWeapon({ weapon, refinement = "1", level = "90", equippedBy = null }) {
+      const item = {
+        weaponId: randomString(12),
+        weapon,
+        refinement: normalizeRefinement(refinement),
+        level: normalizeWeaponLevel(level),
+        equippedBy: equippedBy ?? null,
+      };
+      this.weapons.push(item);
+      return item;
+    },
+    /** Changes refinement/level of a copy; a held copy's character follows. */
+    updateWeapon(weaponId, patch) {
+      const item = this.weapons.find((entry) => entry.weaponId === weaponId);
+      if (!item) return;
+      if (patch.refinement != null) item.refinement = normalizeRefinement(patch.refinement);
+      if (patch.level != null) item.level = normalizeWeaponLevel(patch.level);
+      const characterStore = useCharacterStore();
+      const holder = weaponHolder(item, characterStore.characters);
+      if (holder) {
+        characterStore.setCharacterData(holder, {
+          weapons: { [item.weapon]: { refinement: item.refinement, weaponLevel: item.level } },
+        });
+      }
+    },
+    /** Removes a copy. A character using it keeps the weapon (any weapon is allowed). */
+    removeWeapon(weaponId) {
+      this.weapons = this.weapons.filter((entry) => entry.weaponId !== weaponId);
+    },
+    /**
+     * Puts an owned copy on a character: sets the character's weapon with the
+     * copy's refinement and level, and links the copy. The character's other
+     * copies are freed; the copy leaves whoever held it before (the caller
+     * asks first, see useWeaponEquip).
+     */
+    equipWeapon(weaponId, character) {
+      const item = this.weapons.find((entry) => entry.weaponId === weaponId);
+      if (!item || !character) return;
+      for (const other of this.weapons) {
+        if (other !== item && other.equippedBy === character) other.equippedBy = null;
+      }
+      item.equippedBy = character;
+      useCharacterStore().setCharacterData(character, {
+        weapon: item.weapon,
+        weapons: { [item.weapon]: { refinement: item.refinement, weaponLevel: item.level } },
+      });
+    },
+    unequipWeapon(weaponId) {
+      const item = this.weapons.find((entry) => entry.weaponId === weaponId);
+      if (item) item.equippedBy = null;
+    },
     /**
      * Stores a copy, never the caller's object: a caller that also puts the
      * same object on a character slot (the image import did) would otherwise
@@ -242,6 +306,7 @@ export const useInventoryStore = defineStore("inventory", {
       // Upstream dropped this on import, losing which character uses which preset.
       this.equippedPresets = data?.equippedPresets ?? {};
       this.optimizerProtection = readProtectionState(data?.optimizerProtection);
+      this.weapons = Array.isArray(data?.weapons) ? data.weapons : [];
     },
     setOptimizerDonors(donors) {
       this.optimizerProtection = { donors: [...donors] };

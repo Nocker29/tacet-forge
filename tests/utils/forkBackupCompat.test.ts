@@ -6,6 +6,7 @@ import { applyImportedDatabase } from "../../src/utils/settingsBackup";
 import { CURRENT_DATA_VERSION, DATA_VERSION_KEY, runMigrations } from "../../src/migrations";
 import { seedOptimizerProtection } from "../../src/migrations/fork/001_addOptimizerProtection";
 import {
+  CURRENT_FORK_DATA_VERSION,
   FORK_DATA_VERSION_KEY,
   normalizeForkDataVersion,
   runForkMigrations,
@@ -104,9 +105,11 @@ describe("fork migration 1 on stored v9 data", () => {
     runMigrations();
     runForkMigrations();
     expect(localStorage.getItem(DATA_VERSION_KEY)).toBe(String(CURRENT_DATA_VERSION));
-    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe("1");
+    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe(String(CURRENT_FORK_DATA_VERSION));
     const stored = JSON.parse(localStorage.getItem("inventory")!);
     expect(stored.optimizerProtection).toEqual({ donors: ["Changli", "Jinhsi", "Verina"] });
+    // Fork migration 2: an old profile gets an empty weapon list.
+    expect(stored.weapons).toEqual([]);
     expect(stored.echoes).toHaveLength(3);
   });
 
@@ -143,7 +146,7 @@ describe("profiles and backups from the fork's first release (stamped data versi
     // Upstream's real v10 (renameMistypedKeys) ran on top.
     expect(localStorage.getItem(DATA_VERSION_KEY)).toBe(String(CURRENT_DATA_VERSION));
     expect(CURRENT_DATA_VERSION).toBeGreaterThanOrEqual(10);
-    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe("1");
+    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe(String(CURRENT_FORK_DATA_VERSION));
     expect(JSON.parse(localStorage.getItem("inventory")!).optimizerProtection).toEqual({ donors: ["Changli"] });
 
     // A later upstream v10 stamp is left alone once the fork track has run.
@@ -165,7 +168,7 @@ describe("profiles and backups from the fork's first release (stamped data versi
     );
     expect(useInventoryStore().optimizerDonors).toEqual(["Changli"]);
     expect(localStorage.getItem(DATA_VERSION_KEY)).toBe(String(CURRENT_DATA_VERSION));
-    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe("1");
+    expect(localStorage.getItem(FORK_DATA_VERSION_KEY)).toBe(String(CURRENT_FORK_DATA_VERSION));
   });
 
   it("marks new exports with the fork's data version", () => {
@@ -173,7 +176,7 @@ describe("profiles and backups from the fork's first release (stamped data versi
     expect(getExportData().meta).toMatchObject({
       version: String(CURRENT_DATA_VERSION),
       source: "WutheringTools",
-      forkDataVersion: "1",
+      forkDataVersion: String(CURRENT_FORK_DATA_VERSION),
     });
   });
 });

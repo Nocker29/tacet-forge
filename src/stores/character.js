@@ -364,6 +364,10 @@ export const useCharacterStore = defineStore("character", {
       inventoryStore.$patch((state) => {
         removeCharacterFromEquippedMap(state.equipped, characterId);
         delete state.equippedPresets[characterId];
+        // The removed character's weapon copy goes back to the inventory.
+        for (const weapon of state.weapons ?? []) {
+          if (weapon.equippedBy === characterId) weapon.equippedBy = null;
+        }
       });
       const donors = inventoryStore.optimizerDonors;
       if (donors.includes(characterId)) {

@@ -49,6 +49,7 @@ import {
 } from "./teamRotation";
 import type { TeamRotationAction, TeamRotationInput } from "../calculator/teamRotation";
 import { echoFramesSyncedAt } from "../echoes/frames";
+import { weaponHolder, weaponMeta, type InventoryWeapon } from "../weapons/weaponInventory";
 import { computeEchoSetPassiveBuffs, computeMainEchoStats, readOptimizerSettings } from "./optimizerInputs";
 
 type Plain = Record<string, any>;
@@ -300,6 +301,33 @@ const commands: CommandDef[] = [
           };
         });
       return { characters };
+    },
+  },
+  {
+    name: "weapons",
+    summary:
+      "Weapons the user owns (Inventory → Weapons), one entry per copy, with rank, level and the character holding it. Characters can still use any weapon.",
+    args: [DATA_ARG, { name: "type", type: "string", description: "Only this type: Swords, Broadblades, Pistols, Gauntlets or Rectifiers." }],
+    output: "{ total, weapons: [{ weaponId, weapon, name, type, rarity, refinement, level, heldBy }] }",
+    async run(args, runtime) {
+      const session = openSession(runtime, args.data);
+      const items = (useInventoryStore().weapons ?? []) as InventoryWeapon[];
+      const weapons = items
+        .map((item) => {
+          const meta = weaponMeta(item.weapon);
+          return {
+            weaponId: item.weaponId,
+            weapon: item.weapon,
+            name: meta?.name ?? item.weapon,
+            type: meta?.type ?? null,
+            rarity: meta?.rarity ?? null,
+            refinement: Number(item.refinement),
+            level: item.level,
+            heldBy: weaponHolder(item, session.characters),
+          };
+        })
+        .filter((entry) => args.type == null || String(entry.type).toLowerCase() === String(args.type).toLowerCase());
+      return { total: items.length, weapons };
     },
   },
   {

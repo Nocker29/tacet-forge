@@ -135,6 +135,21 @@ export function checkInventoryState(state: unknown): CheckResult {
   if (!isOptional(protection) && !(isPlainObject(protection) && isStringArray(protection.donors))) {
     return fail("Inventory: protected characters have the wrong format.");
   }
+  if (!isOptional(state.weapons)) {
+    if (!Array.isArray(state.weapons)) return fail("Inventory: weapons must be a list.");
+    const weaponIds = new Set<string>();
+    for (const [index, weapon] of state.weapons.entries()) {
+      const where = `Inventory weapon #${index + 1}`;
+      if (!isPlainObject(weapon) || typeof weapon.weaponId !== "string" || !weapon.weaponId) return fail(`${where}: missing id.`);
+      if (typeof weapon.weapon !== "string" || !weapon.weapon) return fail(`${where}: missing weapon.`);
+      if (!isOptional(weapon.refinement) && !isNumberLike(weapon.refinement)) return fail(`${where}: refinement must be a number.`);
+      if (!isTextOrEmpty(weapon.level) && !isNumberLike(weapon.level)) return fail(`${where}: level has the wrong format.`);
+      if (!isTextOrEmpty(weapon.equippedBy)) return fail(`${where}: equipped-by has the wrong format.`);
+      // Identical copies are allowed; only the ids must be unique.
+      if (weaponIds.has(weapon.weaponId)) return fail(`Inventory: weapon id "${weapon.weaponId}" appears twice.`);
+      weaponIds.add(weapon.weaponId);
+    }
+  }
   return OK;
 }
 
