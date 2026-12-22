@@ -139,6 +139,8 @@
           {{ chosenWeapon.info.description }}
         </p>
 
+        <WorkspaceOwnedWeapons :character="character" />
+
         <div
           v-if="hasWeaponPassive"
           class="flex flex-col gap-2"
@@ -267,6 +269,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceOwnedWeapons from "./WorkspaceOwnedWeapons.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { getWeaponsByType, getWeaponByName } from "../../weapons/weapons";

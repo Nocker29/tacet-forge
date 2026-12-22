@@ -180,3 +180,12 @@ This file lists the changes made in the fork, as required by GPL-3.0 §5(a).
   from the user instead of searching for it.
 - Fixed a test that could fail on a cold run (it ended before the optimizer screen finished loading
   the character).
+
+## 2026-12-22
+
+- **Owned weapons in the inventory** (Inventory → Weapons): add the weapons you own, one entry per
+  copy with its rank and level (identical copies are fine), see who holds each, put a copy on a
+  character (asks before moving it from another), or add every weapon your characters use in one
+  click. The character's weapon panel lists your copies to equip. Characters can still use any
+  weapon. Weapons are part of the backup; older backups load with none. The agent CLI has a
+  `weapons` command.

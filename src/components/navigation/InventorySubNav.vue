@@ -33,6 +33,15 @@
         </svg>
       </a>
     </li>
+    <li>
+      <a
+        @click="changeScreen('weapons')"
+        :class="{ active: curScreen === 'weapons' }"
+        class="p-0 flex justify-center min-w-[48px] min-h-[48px] mr-2"
+        data-test-inventory-nav="weapons">
+        <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/T_IconAchv_014.png" class="size-7" alt="Your Weapons" />
+      </a>
+    </li>
   </ul>
 </template>
 

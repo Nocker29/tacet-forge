@@ -37,6 +37,16 @@
         Presets
       </a>
     </li>
+    <li class="mb-2">
+      <a
+        @click="changeScreen('weapons')"
+        :class="{ active: curScreen === 'weapons' }"
+        class="text-white hover:text-primary"
+        data-test-inventory-mobile-nav="weapons">
+        <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/T_IconAchv_014.png" class="size-7" alt="" />
+        Weapons
+      </a>
+    </li>
   </ul>
 </template>
 

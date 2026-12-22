@@ -196,3 +196,18 @@ describe("agent team rotations and frames", () => {
     expect(echo.result.attacks[0]).toMatchObject({ type: "echoAttacks", key: "Aleph1sCreationDMG" });
   });
 });
+
+describe("agent weapons", () => {
+  it("lists owned copies with rank and holder; identical copies stay separate", async () => {
+    fresh();
+    const out = await run("weapons");
+    expect(out.result.total).toBe(4);
+    const frostburn = out.result.weapons.filter((weapon: Plain) => weapon.weapon === "Frostburn");
+    expect(frostburn.map((weapon: Plain) => weapon.heldBy)).toEqual(["Hiyuki", null]);
+    expect(frostburn[0]).toMatchObject({ name: "Frostburn", type: "Swords", rarity: 5, refinement: 1 });
+    const swords = await run("weapons", { type: "swords" });
+    expect(swords.result.weapons).toHaveLength(4);
+    const pistols = await run("weapons", { type: "Pistols" });
+    expect(pistols.result.weapons).toHaveLength(0);
+  });
+});

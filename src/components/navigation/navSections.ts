@@ -206,6 +206,7 @@ export const INVENTORY_SECTIONS: NavSections = {
       items: [
         { key: "echoes", label: "Echoes", icon: NAV_ICONS.echoes, testId: "echoes" },
         { key: "presets", label: "Presets", icon: NAV_ICONS.presets, testId: "presets" },
+        { key: "weapons", label: "Weapons", icon: NAV_ICONS.weapon, testId: "weapons" },
       ],
     },
   ],

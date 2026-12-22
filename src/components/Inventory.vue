@@ -4,7 +4,7 @@
       cur-page="inventory"
       :sections="isV3 ? INVENTORY_SECTIONS : null"
       :active-section="curScreen"
-      @select-section="changeScreen($event as 'echoes' | 'presets')">
+      @select-section="changeScreen($event as 'echoes' | 'presets' | 'weapons')">
       <template #mobile>
         <InventoryMobileSubNav
           @change-screen="changeScreen"
@@ -19,6 +19,7 @@
     <div class="inventory__content p-8">
       <InventoryEchoesBrowser v-if="curScreen === 'echoes'"></InventoryEchoesBrowser>
       <InventoryPresetsBrowser v-if="curScreen === 'presets'"></InventoryPresetsBrowser>
+      <InventoryWeaponsBrowser v-if="curScreen === 'weapons'"></InventoryWeaponsBrowser>
     </div>
   </div>
 </template>
@@ -27,6 +28,7 @@
 import { computed, ref } from "vue";
 import InventoryEchoesBrowser from "./InventoryEchoesBrowser.vue";
 import InventoryPresetsBrowser from "./InventoryPresetsBrowser.vue";
+import InventoryWeaponsBrowser from "./InventoryWeaponsBrowser.vue";
 import Nav from "./navigation/Nav.vue";
 import InventorySubNav from "./navigation/InventorySubNav.vue";
 import InventoryMobileSubNav from "./navigation/InventoryMobileSubNav.vue";
@@ -37,9 +39,9 @@ import { isV3UiEnabled } from "../utils/uiVersion";
 const settingsStore = useSettingsStore();
 const isV3 = computed(() => isV3UiEnabled(settingsStore));
 
-const curScreen = ref<"echoes" | "presets">("echoes");
+const curScreen = ref<"echoes" | "presets" | "weapons">("echoes");
 
-function changeScreen(screen: "echoes" | "presets") {
+function changeScreen(screen: "echoes" | "presets" | "weapons") {
   if (screen === curScreen.value) return;
   curScreen.value = screen;
   // A new section starts at the top.

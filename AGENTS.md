@@ -58,6 +58,7 @@ node scripts/agent.mjs <command> --data "<path to backup.json>" [--arg value …
 | `catalog [--what sets\|main-echoes\|substats]` | Keys for echo sets, main echoes, substats |
 | `optimize --character X [options]` | Best echo loadouts by the app's own optimizer |
 | `apply --character X --echoes id1,…` | Saves those echoes as a **new build** in a **new backup file** |
+| `weapons [--type Swords]` | Weapons the user owns, one entry per copy, with rank, level and who holds it |
 | `rotations [--character X]` | Saved team rotations, each character's saved rotations, the app's rotation presets (often empty) |
 | `team-rotation …` | Team damage, DPS and frame-data timeline for up to 3 characters (see below) |
 | `frames --character X` / `frames --echo E` | Action `type`/`key` pairs for rotations, with wuwalab frame data |

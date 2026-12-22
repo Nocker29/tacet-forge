@@ -122,3 +122,20 @@ history is in [CHANGES.md](../CHANGES.md).
 
 AI agents can run the calculator/optimizer on an exported backup (CLI and MCP server). Entry
 point for agents: [AGENTS.md](../AGENTS.md); internals: [fork-agent.md](fork-agent.md).
+
+## Owned weapons (Inventory → Weapons)
+
+- Data: `inventory.weapons`, one entry per copy `{ weaponId, weapon, refinement, level, equippedBy }`.
+  Identical copies are allowed and never treated as duplicates. Fork migration 2
+  (`src/migrations/fork/002_addWeaponInventory.ts`) adds the empty list; backups carry it with the
+  inventory and `backupValidation.checkInventoryState` checks it (unique ids only).
+- Logic (pure): `src/weapons/weaponInventory.ts`: the catalog (type from the module's folder, since
+  a few gauntlets are listed with swords), `weaponHolder` (a link counts only while that character
+  still uses that weapon, so picking another weapon frees the copy), `missingCharacterWeapons`.
+- Store: `addWeapon`, `updateWeapon` (a held copy's character follows), `removeWeapon`,
+  `equipWeapon` (sets the character's weapon with the copy's rank/level, frees their other copy),
+  `unequipWeapon`; `deleteCharacter` frees the character's copy.
+- UI: `InventoryWeaponsBrowser.vue` (list, type filter, search, rank/level, "Put on…", remove, "Add
+  your characters' weapons", picker of all weapons); `WorkspaceOwnedWeapons.vue` in the character's
+  weapon panel. Moving a copy another character holds asks first (`useWeaponEquip`).
+- Characters can still use any weapon; owned copies are what the optimizer can try.
