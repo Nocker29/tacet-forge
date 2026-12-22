@@ -604,6 +604,17 @@ import {
 } from "../calculator/liveResultBar";
 // Note: Workers are spawned by src/workers/optimizerRun.ts
 import { runOptimizerWorkers } from "../workers/optimizerRun";
+// Tacet Forge: optimizing the weapon with the echoes (src/optimizer/weaponOptimizer.ts).
+import {
+  buildWeaponRunContext,
+  listWeaponCandidates,
+  readWeaponSearchSettings,
+  weaponRuns,
+  type WeaponSearchSettings,
+} from "../optimizer/weaponOptimizer";
+import { runWeaponOptimizer } from "../optimizer/weaponRun";
+import { weaponRunProgress } from "../optimizer/weaponRunState";
+import { allCharactersList as weaponSearchRoster } from "../characters/characters";
 import {
   createOptimizerRunSnapshot,
   isOptimizerSnapshotStale,
@@ -1709,6 +1720,25 @@ export default defineComponent({
         }
       }
 
+      // Tacet Forge: "Include weapons" searches once per weapon instead.
+      const weaponSearch = readWeaponSearchSettings(characterStore.characters[character.value]);
+      if (weaponSearch.include) {
+        optimizeWithWeapons(
+          filteredEchoes,
+          topN,
+          mainEchoes,
+          minStats,
+          echoSetPassiveBuffs,
+          mainEchoStats,
+          target,
+          damageType,
+          loadoutFormat,
+          emptyReasonContext,
+          weaponSearch,
+        );
+        return;
+      }
+
       // Use web workers for optimization
       optimizeWithWorkers(
         filteredEchoes,
@@ -1728,6 +1758,101 @@ export default defineComponent({
 
     // Web worker-based optimization (the workers themselves are driven by
     // src/workers/optimizerRun.ts; this maps its progress onto this page's refs).
+    /**
+     * Tacet Forge: the echo search once per weapon (the equipped one and the
+     * included owned copies), ranked together; see src/optimizer/weaponRun.ts.
+     * Results carry `weapon`, which "Equip loadout" puts on the character.
+     */
+    const optimizeWithWeapons = (
+      echoes: any[],
+      topN: number,
+      mainEchoKeys: string[],
+      minStats: any[],
+      echoSetPassiveBuffs: Record<string, any>,
+      mainEchoStats: Record<string, any>,
+      target: string,
+      damageType: string,
+      loadoutFormat: string,
+      emptyReasonContext: { inventoryCount: number; setFilteredCount: number; unprotectedCount?: number },
+      weaponSearch: WeaponSearchSettings,
+    ) => {
+      const characterId = character.value;
+      const storedCharacters = JSON.parse(JSON.stringify(characterStore.characters)) as Record<string, any>;
+      const candidates = listWeaponCandidates(
+        (inventoryStore.weapons ?? []) as any[],
+        storedCharacters,
+        weaponSearchRoster,
+        characterId,
+        weaponSearch.choices,
+      );
+      const runs = weaponRuns(storedCharacters[characterId], candidates, characterId);
+      const inventoryEchoes = JSON.parse(JSON.stringify(Array.isArray(inventoryStore.echoes) ? inventoryStore.echoes : []));
+      const run = runWeaponOptimizer(
+        runs,
+        {
+          echoes,
+          topN,
+          mainEchoKeys,
+          minStats,
+          echoSetPassiveBuffs,
+          mainEchoStats,
+          target,
+          damageType,
+          loadoutFormat,
+          workerCount: resolveOptimizerWorkerCount(
+            (settingsStore.config as { optimizerWorkerCount?: unknown })?.optimizerWorkerCount,
+          ),
+        },
+        (weaponRun) =>
+          buildWeaponRunContext(characterId, storedCharacters, inventoryEchoes, target, weaponRun, weaponSearch.passives),
+        {
+          onWeapon: (index, total, weaponRun) => {
+            weaponRunProgress.value = { index, total, weapon: weaponRun.weapon, refinement: weaponRun.refinement };
+          },
+          onProcessed: (totalProcessed) => {
+            processedCombos.value = totalProcessed;
+          },
+          onGenerated: (totalGenerated) => {
+            totalCombos.value = totalGenerated;
+          },
+          onLiveBest: (best) => {
+            if (!liveBestResult.value || best.targetValue > (liveBestResult.value as any).targetValue) {
+              liveBestResult.value = best;
+            }
+          },
+          onFailed: (error) => {
+            console.error("Weapon search failed:", error);
+            optimizerSearchComplete.value = true;
+            stopOptimizerTimer();
+            isOptimizerRunning.value = false;
+          },
+          onCleanedUp: () => {
+            weaponRunProgress.value = null;
+            currentOptimizerCleanup = null;
+          },
+          onFinished: ({ results, totalProcessed, generatedCount }) => {
+            optimizerSearchComplete.value = true;
+            optimizerNoPossibleLoadouts.value = generatedCount === 0;
+            optimizerResults.value = results;
+            optimizerSnapshot.value = results.length ? pendingOptimizerSnapshot : null;
+            pendingOptimizerSnapshot = null;
+            optimizerEmptyReason.value = results.length
+              ? null
+              : resolveOptimizerEmptyReason({
+                  inventoryCount: emptyReasonContext.inventoryCount,
+                  setFilteredCount: emptyReasonContext.setFilteredCount,
+                  unprotectedCount: emptyReasonContext.unprotectedCount,
+                  generatedCount,
+                });
+            totalCombos.value = totalProcessed;
+            stopOptimizerTimer();
+            isOptimizerRunning.value = false;
+          },
+        },
+      );
+      currentOptimizerCleanup = run.cancel;
+    };
+
     const optimizeWithWorkers = (
       echoes: any[],
       context: any,
@@ -1858,7 +1983,11 @@ export default defineComponent({
           liberation: talentData.liberation,
           intro: talentData.intro,
         },
-        weapon: weaponData.value ?? null,
+        // Tacet Forge: with "Include weapons" the weapon is what the search
+        // picks, so equipping a result's weapon doesn't flag the results.
+        weapon: readWeaponSearchSettings(characterStore.characters[character.value]).include
+          ? "weapon-search"
+          : (weaponData.value ?? null),
         characterBuffs: charBuffsData.value ?? null,
         resonanceChains: charResonanceChainsData.value ?? null,
         teamBuffs: teamBuffsData.value ?? null,

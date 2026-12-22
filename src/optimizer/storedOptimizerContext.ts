@@ -1,6 +1,6 @@
 /**
- * Tacet Forge agent tool: the `optimizerContext` Calculator.vue's
- * handleOptimize builds from its live refs, built here from stored data via
+ * Tacet Forge: the `optimizerContext` Calculator.vue's handleOptimize builds
+ * from its live refs, built here from stored data via
  * buildCharacterCalculationContext (the stored-build pipeline upstream keeps
  * in step with Calculator.vue). Field for field the same object, so the
  * optimizer workers see the same input.
@@ -28,22 +28,28 @@ function toRotationsList(rotations: Plain[] | undefined) {
   }));
 }
 
-export interface AgentOptimizerContext {
+export interface StoredOptimizerContext {
   context: Plain;
   calc: CharacterCalculationContext;
   /** Pre-processed rotation for a `Rotation:<id>` target, else null. */
   rotationData: Plain | null;
 }
 
-export async function buildAgentOptimizerContext(
+/**
+ * Used by the agent tool, and by the optimizer when it tries other weapons
+ * (src/optimizer/weaponOptimizer.ts). Pass `characters` through
+ * withCalculatorStateFor (calculatorState.ts) first.
+ */
+export async function buildStoredOptimizerContext(
   characterId: string,
   characters: Record<string, Plain>,
   inventoryEchoes: Plain[],
   target: string,
-): Promise<AgentOptimizerContext> {
+  options: { weaponPassiveMode?: "stored" | "all-off" | "all-max" } = {},
+): Promise<StoredOptimizerContext> {
   const record = characters[characterId] ?? {};
   const enemy = resolveTeamEnemyConfig(record);
-  const calc = await buildCharacterCalculationContext(characterId, characters, enemy, inventoryEchoes);
+  const calc = await buildCharacterCalculationContext(characterId, characters, enemy, inventoryEchoes, options);
   const basic = calc.chosenChar?.basic ?? {};
   const weaponKey = record.weapon ?? null;
 

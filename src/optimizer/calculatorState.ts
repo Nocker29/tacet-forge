@@ -1,5 +1,5 @@
 /**
- * Tacet Forge agent tool: the character state the app's calculator saves when
+ * Tacet Forge: the character state the app's calculator saves when
  * it renders a character, derived here so a backup gives the same numbers as
  * the app whether or not that character was last opened there (and after
  * `apply` changes its echoes).
