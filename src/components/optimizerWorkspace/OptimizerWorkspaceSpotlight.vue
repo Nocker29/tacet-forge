@@ -34,6 +34,21 @@
       </button>
     </div>
 
+    <div
+      v-if="weapon"
+      class="flex items-center gap-3 rounded-lg bg-base-100 p-2"
+      data-test-optimizer-workspace-result-weapon>
+      <img :src="weaponImageUrl(weapon.weapon)" alt="" class="size-10 object-contain shrink-0" loading="lazy" />
+      <div class="min-w-0">
+        <div class="text-sm font-semibold truncate">{{ weaponName }}</div>
+        <div class="text-xs opacity-60">
+          R{{ weapon.refinement }} · Lv {{ weapon.level }}
+          <template v-if="weapon.isCurrent"> · your current weapon</template>
+          <template v-else-if="weaponHolderName"> · now on {{ weaponHolderName }}</template>
+        </div>
+      </div>
+    </div>
+
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
       <CalculatorOptimizerResultLoadoutEcho
         v-for="echo in sortedLoadout"
@@ -150,6 +165,10 @@ import { buildCharacterBuffUpdatesFromOptimizer } from "../../calculator/syncOpt
 import { useCharacterStore } from "../../stores/character";
 import { useInventoryStore } from "../../stores/inventory";
 import { useLoadoutEquipped } from "../../composables/useEchoEquippedBy";
+import { useWeaponEquip } from "../../composables/useWeaponEquip";
+import { getCharacterRosterDisplayName } from "../../characters/characters";
+import { weaponHolder, weaponImageUrl, weaponMeta, type InventoryWeapon } from "../../weapons/weaponInventory";
+import type { ResultWeapon } from "../../optimizer/weaponOptimizer";
 import { useOptimizerBuffSync } from "../../composables/useOptimizerBuffSync";
 
 defineOptions({ name: "OptimizerWorkspaceSpotlight" });
@@ -171,6 +190,8 @@ const props = withDefaults(
     totalCritDmg: number;
     energyRegen: number;
     currentStatParts?: CurrentStatParts | null;
+    /** Tacet Forge: the weapon this result used (weapon search only). */
+    weapon?: ResultWeapon | null;
   }>(),
   {
     loadout: () => [],
@@ -229,7 +250,39 @@ const finalStats = computed(
 const loadoutEchoIds = computed(() =>
   props.loadout.map((echo) => (echo as { echoId?: string } | undefined)?.echoId),
 );
-const isEquipped = useLoadoutEquipped(loadoutEchoIds, () => props.character);
+const echoesEquipped = useLoadoutEquipped(loadoutEchoIds, () => props.character);
+
+// Tacet Forge: a weapon-search result is equipped when its weapon is too.
+const { equipOwnedWeapon } = useWeaponEquip();
+const weaponName = computed(() => (props.weapon ? (weaponMeta(props.weapon.weapon)?.name ?? props.weapon.weapon) : ""));
+const weaponCopy = computed(() =>
+  props.weapon?.weaponId
+    ? ((inventoryStore.weapons ?? []) as InventoryWeapon[]).find((item) => item.weaponId === props.weapon!.weaponId) ?? null
+    : null,
+);
+const weaponHolderName = computed(() => {
+  const holder = weaponCopy.value ? weaponHolder(weaponCopy.value, characterStore.characters) : null;
+  return holder && holder !== props.character ? getCharacterRosterDisplayName(holder) : null;
+});
+const weaponEquipped = computed(() => {
+  const weapon = props.weapon;
+  if (!weapon) return true;
+  const record = (characterStore.characters[props.character] ?? {}) as Record<string, any>;
+  const settings = record.weapons?.[weapon.weapon] ?? {};
+  const passives = (record.weaponPassives ?? {}) as Record<string, { isEnabled?: boolean; stacks?: number }>;
+  const passivesMatch = Object.entries(weapon.passiveUpdates ?? {}).every(
+    ([key, wanted]) =>
+      Boolean(passives[key]?.isEnabled) === wanted.isEnabled &&
+      (wanted.stacks == null || Number(passives[key]?.stacks ?? 0) === wanted.stacks),
+  );
+  return (
+    record.weapon === weapon.weapon &&
+    String(settings.refinement ?? "1") === weapon.refinement &&
+    String(settings.weaponLevel ?? "90") === weapon.level &&
+    passivesMatch
+  );
+});
+const isEquipped = computed(() => echoesEquipped.value && weaponEquipped.value);
 const { hasBuffChanges, syncBuffs } = useOptimizerBuffSync(
   () => props.character,
   () => props.loadout as Array<{ echo?: string; echoId?: string }>,
@@ -237,6 +290,22 @@ const { hasBuffChanges, syncBuffs } = useOptimizerBuffSync(
 
 async function equipLoadout() {
   if (isEquipped.value) return;
+  // Tacet Forge: the result's weapon first; asks before taking a copy from
+  // another character, and nothing changes if the user says no.
+  if (props.weapon && !weaponEquipped.value) {
+    if (props.weapon.weaponId) {
+      if (!(await equipOwnedWeapon(props.weapon.weaponId, props.character))) return;
+    } else {
+      await characterStore.setCharacterData(props.character, {
+        weapon: props.weapon.weapon,
+        weapons: { [props.weapon.weapon]: { refinement: props.weapon.refinement, weaponLevel: props.weapon.level } },
+      });
+    }
+    // The passive settings the search used, so the calculator shows this result's number.
+    if (props.weapon.passiveUpdates) {
+      await characterStore.setCharacterData(props.character, { weaponPassives: props.weapon.passiveUpdates });
+    }
+  }
   characterStore.applyEchoLoadout(props.character, {
     echoIds: loadoutEchoIds.value,
     presetId: null,

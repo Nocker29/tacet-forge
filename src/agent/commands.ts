@@ -35,8 +35,18 @@ import { createSerializableContext, serializeEchoes } from "../workers/optimizer
 import { filterEchoesBySets } from "../echoes/optimizerProtection";
 import { echoSetLabelMap, subStatLabelMap } from "../echoes/stats";
 import { getCostByClass, mainEchoesData } from "../echoes/index";
-import { buildAgentOptimizerContext } from "./optimizerContext";
-import { calculatorStatePatch, withCalculatorStateFor } from "./calculatorState";
+import { buildStoredOptimizerContext } from "../optimizer/storedOptimizerContext";
+import {
+  buildWeaponRunContext,
+  listWeaponCandidates,
+  mergeWeaponResults,
+  readWeaponSearchSettings,
+  weaponPassiveUpdates,
+  weaponRuns,
+  type WeaponPassiveSetting,
+  type WeaponRun,
+} from "../optimizer/weaponOptimizer";
+import { calculatorStatePatch, withCalculatorStateFor } from "../optimizer/calculatorState";
 import {
   actionsFromSources,
   characterFrames,
@@ -49,7 +59,7 @@ import {
 } from "./teamRotation";
 import type { TeamRotationAction, TeamRotationInput } from "../calculator/teamRotation";
 import { echoFramesSyncedAt } from "../echoes/frames";
-import { weaponHolder, weaponMeta, type InventoryWeapon } from "../weapons/weaponInventory";
+import { characterWeaponType, weaponHolder, weaponMeta, type InventoryWeapon } from "../weapons/weaponInventory";
 import { computeEchoSetPassiveBuffs, computeMainEchoStats, readOptimizerSettings } from "./optimizerInputs";
 
 type Plain = Record<string, any>;
@@ -534,9 +544,19 @@ const commands: CommandDef[] = [
       { name: "top", type: "number", description: "How many results (default 5)." },
       { name: "max-combinations", type: "number", description: "Stop after checking this many loadouts (default 3000000)." },
       { name: "time-limit", type: "number", description: "Stop after this many seconds (default 180)." },
+      {
+        name: "weapons",
+        type: "boolean",
+        description:
+          "Optimize the weapon too: search once per weapon (the equipped one + owned copies of the character's type, see `weapons`). Default: the character's saved setting.",
+      },
+      { name: "no-weapons", type: "boolean", description: "Don't optimize the weapon, whatever is saved." },
+      { name: "exclude-weapons", type: "list", description: "weaponIds to leave out (copies other characters hold are left out by default)." },
+      { name: "include-weapons", type: "list", description: "weaponIds to try even though another character holds them." },
+      { name: "weapon-passives", type: "string", description: "auto (saved settings, else max) | max | off. Default: saved, else auto." },
     ],
     output:
-      "{ character, settings: {…used}, echoesConsidered, combinationsChecked, complete, stoppedBy, results: [{ rank, value, echoIds: [main, …], echoes: [echo…], finalStats, takesFrom: [{ character, count }] }] }",
+      "{ character, settings: {…used, weapons: { passives, searched, excluded } | null}, echoesConsidered, combinationsChecked, complete, stoppedBy, results: [{ rank, value, echoIds: [main, …], echoes: [echo…], finalStats, takesFrom: [{ character, count }], weapon: { weapon, name, refinement, level, weaponId, isCurrent } | null }] }",
     async run(args, runtime) {
       const session = openSession(runtime, args.data);
       const character = resolveCharacter(session, args.character);
@@ -568,16 +588,15 @@ const commands: CommandDef[] = [
       }
 
       const characters = charactersForCalculation(session.characters, character, null, inventory.echoes);
-      const { context, rotationData } = await buildAgentOptimizerContext(character, characters, inventory.echoes, target);
+      const { context, rotationData } = await buildStoredOptimizerContext(character, characters, inventory.echoes, target);
       if (target.startsWith("Rotation:") && !rotationData) {
         throw new AgentError("unknown_rotation", `No saved rotation ${target.slice(9)}.`, "Run `targets` for the rotations.");
       }
       const topN = Math.max(1, Number(args.top ?? 5));
       const echoSetPassiveBuffs = computeEchoSetPassiveBuffs(characters[character], setFilters);
       const mainEchoStats = computeMainEchoStats(characters[character], character, mainEchoes);
-      const run = await runOptimizer(runtime, {
+      const baseRun = {
         echoes,
-        context,
         topN,
         mainEchoKeys: mainEchoes,
         minStats,
@@ -585,16 +604,58 @@ const commands: CommandDef[] = [
         mainEchoStats,
         target,
         damageType,
-        rotationData,
         loadoutFormat,
         maxCombinations: Number(args["max-combinations"] ?? 3_000_000),
         timeLimitMs: Number(args["time-limit"] ?? 180) * 1000,
-      });
+      };
+
+      // Weapon search (src/optimizer/weaponOptimizer.ts), like the app's "Include weapons".
+      const savedWeaponSearch = readWeaponSearchSettings(session.characters[character]);
+      const weaponSearch = !args["no-weapons"] && (args.weapons === true || (args.weapons == null && savedWeaponSearch.include));
+      let run: { results: Plain[]; checked: number; stoppedBy: string | null };
+      let weaponSettings: Plain | null = null;
+      if (weaponSearch) {
+        const passives = (args["weapon-passives"] ?? savedWeaponSearch.passives) as WeaponPassiveSetting;
+        if (!["auto", "max", "off"].includes(passives)) {
+          throw new AgentError("bad_weapon_passives", `Unknown --weapon-passives "${passives}".`, "Use auto, max or off.");
+        }
+        const choices = { ...savedWeaponSearch.choices };
+        for (const id of splitList(args["exclude-weapons"])) choices[id] = false;
+        for (const id of splitList(args["include-weapons"])) choices[id] = true;
+        const candidates = listWeaponCandidates(
+          (inventory.weapons ?? []) as InventoryWeapon[],
+          session.characters,
+          allCharactersList,
+          character,
+          choices,
+        );
+        const runs = weaponRuns(session.characters[character], candidates, character);
+        const perRun: Array<{ run: WeaponRun; results: Plain[]; passiveUpdates: Plain | null }> = [];
+        let checked = 0;
+        let stoppedBy: string | null = null;
+        for (const weaponRun of runs) {
+          const built = await buildWeaponRunContext(character, session.characters, inventory.echoes, target, weaponRun, passives);
+          const outcome = await runOptimizer(runtime, { ...baseRun, context: built.context, rotationData: built.rotationData });
+          checked += outcome.checked;
+          stoppedBy ??= outcome.stoppedBy;
+          perRun.push({ run: weaponRun, results: outcome.results, passiveUpdates: built.passiveUpdates });
+        }
+        run = { results: mergeWeaponResults(perRun, topN), checked, stoppedBy };
+        weaponSettings = {
+          passives,
+          searched: runs.map((weaponRun) => ({ ...weaponRun, name: weaponMeta(weaponRun.weapon)?.name ?? weaponRun.weapon })),
+          excluded: candidates
+            .filter((candidate) => !candidate.included)
+            .map((candidate) => ({ weaponId: candidate.item.weaponId, weapon: candidate.item.weapon, heldBy: candidate.holder })),
+        };
+      } else {
+        run = await runOptimizer(runtime, { ...baseRun, context, rotationData });
+      }
 
       const holders = inventory.echoHolders as Map<string, Set<string>>;
       return {
         character,
-        settings: { target, sets: setFilters, mainEchoes, minStats, damageType, loadoutFormat, protection, top: topN },
+        settings: { target, sets: setFilters, mainEchoes, minStats, damageType, loadoutFormat, protection, top: topN, weapons: weaponSettings },
         echoesConsidered: echoes.length,
         combinationsChecked: run.checked,
         complete: run.stoppedBy === null,
@@ -611,6 +672,9 @@ const commands: CommandDef[] = [
             echoIds,
             echoes: echoIds.map((id) => describeEcho(inventory.getEchoById(id), holders)),
             finalStats: pickStats(result.context?.finalStats ?? {}),
+            weapon: result.weapon
+              ? { ...result.weapon, name: weaponMeta(result.weapon.weapon)?.name ?? result.weapon.weapon }
+              : null,
             takesFrom: [...counts].map(([holder, count]) => ({ character: holder, count })),
           };
         }),
@@ -628,8 +692,18 @@ const commands: CommandDef[] = [
       { name: "build-name", type: "string", description: "Name of the new build (default: Agent build <date>)." },
       { name: "out", type: "string", description: "Output path (default: next to --data, <name>.agent-<character>-<time>.json). Never the input file." },
       { name: "keep-active", type: "boolean", description: "Keep the current build active (the new one is saved but not equipped)." },
+      {
+        name: "weapon",
+        type: "string",
+        description: "An owned weaponId to put on the new build too (a result's `weapon.weaponId`; see `weapons`). Moves it if another character holds it.",
+      },
+      {
+        name: "weapon-passives",
+        type: "string",
+        description: "With --weapon: auto | max | off, as used for `optimize` (default: saved setting, else auto). Saves the passive settings the search used.",
+      },
     ],
-    output: "{ character, build: { id, name, active }, echoes: [echo…], finalStats, out, next }",
+    output: "{ character, build: { id, name, active }, echoes: [echo…], weapon: { weaponId, weapon, refinement, level, movedFrom } | null, finalStats, out, next }",
     async run(args, runtime) {
       const session = openSession(runtime, args.data);
       const character = resolveCharacter(session, args.character);
@@ -646,6 +720,12 @@ const commands: CommandDef[] = [
       );
       if (out === session.dataPath) throw new AgentError("would_overwrite_input", "--out must not be the input file.");
       if (runtime.exists(out)) throw new AgentError("out_exists", `${out} already exists.`, "Pass another --out.");
+      const weaponId = args.weapon != null ? String(args.weapon) : null;
+      const weaponCopy = weaponId ? ((inventory.weapons ?? []) as InventoryWeapon[]).find((item) => item.weaponId === weaponId) : null;
+      if (weaponId && !weaponCopy) throw new AgentError("unknown_weapon", `No owned weapon ${weaponId}.`, "Use a weaponId from `weapons` or an `optimize` result.");
+      if (weaponCopy && weaponMeta(weaponCopy.weapon)?.type !== characterWeaponType(allCharactersList, character)) {
+        throw new AgentError("wrong_weapon_type", `${weaponCopy.weapon} isn't a weapon ${character} can use.`);
+      }
 
       const characterStore = useCharacterStore();
       const previousBuildId = characterStore.characters[character]?.activeBuildId ?? null;
@@ -653,6 +733,30 @@ const commands: CommandDef[] = [
       const build = characterStore.createBuild(character, name, { from: "active" });
       // What equipping an optimizer result does (OptimizerWorkspaceSpotlight.vue's equipLoadout).
       characterStore.applyEchoLoadout(character, { echoIds, presetId: null, fillSlots: echoIds.length });
+      let weaponResult: Plain | null = null;
+      if (weaponCopy) {
+        const movedFrom = weaponHolder(weaponCopy, characterStore.characters);
+        const record = characterStore.characters[character] ?? {};
+        const setting = (args["weapon-passives"] ?? readWeaponSearchSettings(record).passives) as WeaponPassiveSetting;
+        const isCurrent =
+          record.weapon === weaponCopy.weapon &&
+          String(record.weapons?.[weaponCopy.weapon]?.refinement ?? "1") === weaponCopy.refinement &&
+          String(record.weapons?.[weaponCopy.weapon]?.weaponLevel ?? "90") === weaponCopy.level;
+        const passiveUpdates = await weaponPassiveUpdates(
+          { weapon: weaponCopy.weapon, refinement: weaponCopy.refinement, level: weaponCopy.level, weaponId: weaponCopy.weaponId, isCurrent },
+          record,
+          setting,
+        );
+        inventory.equipWeapon(weaponCopy.weaponId, character);
+        if (passiveUpdates) characterStore.setCharacterData(character, { weaponPassives: passiveUpdates });
+        weaponResult = {
+          weaponId: weaponCopy.weaponId,
+          weapon: weaponCopy.weapon,
+          refinement: Number(weaponCopy.refinement),
+          level: weaponCopy.level,
+          movedFrom: movedFrom && movedFrom !== character ? movedFrom : null,
+        };
+      }
       // Save what the calculator would on opening the new build (sets, main echo).
       characterStore.setCharacterData(character, calculatorStatePatch(characterStore.characters[character], inventory.echoes));
       const loadout = echoIds.map((id) => inventory.getEchoById(id));
@@ -676,6 +780,7 @@ const commands: CommandDef[] = [
         character,
         build: { id: build.id, name, active: !args["keep-active"] },
         echoes: loadout.map((echo) => describeEcho(echo, holders)),
+        weapon: weaponResult,
         finalStats: pickStats(calc.finalStats),
         out,
         next: "Ask the user to open Tacet Forge → Settings → Backup & Restore → Import & overwrite, choose this file, and check the preview. Undo last import restores their previous data.",

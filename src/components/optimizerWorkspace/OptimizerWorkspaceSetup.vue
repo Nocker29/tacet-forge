@@ -168,6 +168,11 @@
 
       <!-- Min stats + advanced -->
       <div class="bg-base-200 rounded-xl p-4 flex flex-col gap-3">
+        <!-- Tacet Forge: optimize the weapon too (src/optimizer/weaponOptimizer.ts). -->
+        <OptimizerWorkspaceWeapons :character="character" />
+
+        <div class="divider my-0"></div>
+
         <div>
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
             Minimum stats &middot; optional
@@ -304,6 +309,7 @@ import CalculatorOptimizerMinStats from "../CalculatorOptimizerMinStats.vue";
 import type { OptimizerMinStatRow } from "../CalculatorOptimizerMinStats.vue";
 import CalculatorOptimizerEchoSet from "../CalculatorOptimizerEchoSet.vue";
 import CalculatorOptimizerMainEcho from "../CalculatorOptimizerMainEcho.vue";
+import OptimizerWorkspaceWeapons from "./OptimizerWorkspaceWeapons.vue";
 import CalculatorOptimizerSettings from "../CalculatorOptimizerSettings.vue";
 import OptimizerWorkspaceEchoSets from "./OptimizerWorkspaceEchoSets.vue";
 import OptimizerSetFilterControls from "../OptimizerSetFilterControls.vue";

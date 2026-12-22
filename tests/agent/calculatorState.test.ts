@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { withCalculatorState } from "../../src/agent/calculatorState";
+import { withCalculatorState } from "../../src/optimizer/calculatorState";
 
 const inventory = [
   { echoId: "a", echo: "ReminiscenceThrenodianVoidborneConstruct", echoSet: "WishesofQuietSnowfall" },

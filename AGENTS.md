@@ -66,10 +66,20 @@ node scripts/agent.mjs <command> --data "<path to backup.json>" [--arg value …
 `optimize` starts from the character's **saved optimizer settings** (what the user set in the app).
 Any option overrides them: `--target`, `--sets`, `--main-echoes`, `--min-stat "energyRegen>=120"`,
 `--damage-type Normal|Average|Crit`, `--loadout-format Any|43311|44111`, `--protection app|none`,
-`--top`, `--max-combinations`, `--time-limit`. If nothing is saved, the error tells you which
+`--top`, `--max-combinations`, `--time-limit`, and for the weapon (below) `--weapons`. If nothing is saved, the error tells you which
 option to pass. Stats use the app's units: percents as percents (`energyRegen: 124.4`); zero stats are
 left out. `optimize` returns 5 results by default (`--top`). The current build may not meet the
 saved minimum stats, so mention that when comparing it with an optimized one.
+
+### Weapons
+
+`weapons` lists the weapons the user owns (one entry per copy, with rank, level and who holds it).
+`optimize --weapons` also picks the weapon: it searches once per weapon (the equipped one plus owned
+copies of the character's type; copies other characters hold are left out unless you pass
+`--include-weapons <weaponId>`), so it takes that many times longer, and each result has `weapon`.
+`--weapon-passives auto|max|off` sets how weapon passives count (auto: the character's own settings,
+else all on at max). To save such a result: `apply … --weapon <result weapon.weaponId>`; it also
+saves the passive settings the search used, so the app shows the same number.
 
 ### Team rotations
 

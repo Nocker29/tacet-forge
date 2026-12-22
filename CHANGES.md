@@ -189,3 +189,11 @@ This file lists the changes made in the fork, as required by GPL-3.0 §5(a).
   click. The character's weapon panel lists your copies to equip. Characters can still use any
   weapon. Weapons are part of the backup; older backups load with none. The agent CLI has a
   `weapons` command.
+- **The optimizer can pick the weapon too.** The new Weapon tile on the optimizer screen shows the
+  equipped weapon. "Include weapons in optimization" (off by default) searches with each of your
+  owned weapons of that type, and you pick which ones in "Choose weapons…": excluded weapons are
+  greyed out with a red ✕, included ones have a green ✓. Weapons other characters hold start
+  excluded. Results show their weapon, and "Equip loadout" puts it on together with the echoes and
+  the weapon passive settings the search used. Weapon passives count as your settings (or all at max
+  for a weapon you haven't set up), all at max, or off. The agent CLI has `optimize --weapons` and
+  `apply --weapon`.

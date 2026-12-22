@@ -139,3 +139,30 @@ point for agents: [AGENTS.md](../AGENTS.md); internals: [fork-agent.md](fork-age
   your characters' weapons", picker of all weapons); `WorkspaceOwnedWeapons.vue` in the character's
   weapon panel. Moving a copy another character holds asks first (`useWeaponEquip`).
 - Characters can still use any weapon; owned copies are what the optimizer can try.
+
+## Optimizer: weapon search ("Include weapons")
+
+- Setting per character: `optimizer.weaponSearch = { include, choices: { weaponId: bool }, passives:
+  "auto" | "max" | "off" }` (absent = off; only changes from the default are kept in `choices`).
+  Off leaves the optimizer exactly as before (`handleOptimize` takes its usual path).
+- Logic: `src/optimizer/weaponOptimizer.ts`.
+  - Candidates are owned copies of the character's weapon type, each its own entry. Copies another
+    character holds start excluded.
+  - Runs: the equipped weapon first, then each included copy, identical ones (weapon + rank + level)
+    once.
+  - Passives: "auto" keeps the character's saved passive settings for a weapon that has some (the
+    equipped one) and turns every passive on at max for one that has none; "max"/"off" for all. They
+    are applied as saved settings (what "Max All" writes), and equipping a result saves the same, so
+    the calculator then shows the result's number.
+  - Merge: all runs' results are ranked together, each tagged with `weapon`.
+- Context per weapon: `src/optimizer/storedOptimizerContext.ts` + `calculatorState.ts` (moved from
+  `src/agent`, the stored-data pipeline proven equal to Calculator.vue's live context).
+- Run: `src/optimizer/weaponRun.ts` runs `runOptimizerWorkers` once per weapon, in turn;
+  `weaponRunState.ts` feeds the "Weapon 2 of 3" line in the running view.
+- UI: `OptimizerWorkspaceWeapons.vue` (tile, include checkbox, passives, "Choose weapons…" modal
+  with grey ✕ / green ✓ icons). Result rows and the spotlight show the weapon, and "Equip loadout"
+  puts it on (an owned copy through `useWeaponEquip`, which asks before moving it). While the search
+  is on, the stale-results check ignores the weapon (Calculator.vue `currentOptimizerRunInputs`).
+- Classic UI: the setting lives on the v3 optimizer screen; classic results don't show the weapon.
+- Agent CLI: `optimize --weapons` / `--no-weapons`, `--exclude-weapons`, `--include-weapons`,
+  `--weapon-passives`; `apply --weapon <weaponId>`.

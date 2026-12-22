@@ -11,10 +11,10 @@ User-facing instructions: [AGENTS.md](../AGENTS.md). This page is for maintainer
 | `scripts/agent.mjs` | CLI: `<command> --arg value`, one JSON object on stdout. |
 | `scripts/agent-mcp.mjs` | Minimal stdio MCP server (JSON-RPC: initialize, tools/list, tools/call), tools `tacet_forge_<command>`; calls are serialized. |
 | `src/agent/commands.ts` | Commands, argument schema (`describe`), JSON errors (`AgentError`). Imports a backup with `applyImportedDatabase` (same validation/migrations as the app) into fresh Pinia stores; `apply` exports the stores to a new file. |
-| `src/agent/optimizerContext.ts` | The `optimizerContext` that `Calculator.vue` `handleOptimize` builds, from `buildCharacterCalculationContext`. |
+| `src/optimizer/storedOptimizerContext.ts` | The `optimizerContext` that `Calculator.vue` `handleOptimize` builds, from `buildCharacterCalculationContext`. |
 | `src/agent/optimizerInputs.ts` | The arguments `OptimizerWorkspaceSetup.vue` emits (set passive and main echo buff stats). |
 | `src/agent/teamRotation.ts` | `team-rotation`, `rotations`, `frames`: wraps `calcTeamRotationDamage` (damage + frame timing), `rotationDpsReadings`, `calcFrameTimeline`, `buildTimelineStrip`; members get the derived calculator state, and echo actions without an echo get the slot's main echo (as the Teams page does when adding one). |
-| `src/agent/calculatorState.ts` | What the calculator saves when it renders a character (`echoSetBonus`, slot-1 `mainEcho`, always-on main echo buffs). A backup may lack it, and `apply` changes echoes, so it is derived before calculating. |
+| `src/optimizer/calculatorState.ts` | What the calculator saves when it renders a character (`echoSetBonus`, slot-1 `mainEcho`, always-on main echo buffs). A backup may lack it, and `apply` changes echoes, so it is derived before calculating. |
 
 The optimizer runs the app's unmodified `processor.worker.ts` in-process (generator loop from
 `generateLoadouts`, batches, global top-N with the same dedupe), so results equal the app's.

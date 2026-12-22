@@ -211,3 +211,69 @@ describe("agent weapons", () => {
     expect(pistols.result.weapons).toHaveLength(0);
   });
 });
+
+describe("agent weapon search", () => {
+  it("off by default, and with no other weapon to try it gives exactly the plain results", async () => {
+    fresh();
+    const plain = await run("optimize", { character: "Hiyuki" });
+    expect(plain.result.settings.weapons).toBeNull();
+    expect(plain.result.results[0].weapon).toBeNull();
+    // wp2 is an identical Frostburn copy (searched once with the equipped one); exclude the others.
+    const onlyCurrent = await run("optimize", { character: "Hiyuki", weapons: true, "exclude-weapons": "wp3,wp4" });
+    expect(onlyCurrent.result.settings.weapons.searched).toHaveLength(1);
+    expect(onlyCurrent.result.results.map((result: Plain) => [result.value, result.echoIds])).toEqual(
+      plain.result.results.map((result: Plain) => [result.value, result.echoIds]),
+    );
+    expect(onlyCurrent.result.results[0].weapon).toMatchObject({ weapon: "Frostburn", isCurrent: true, weaponId: "wp1" });
+  });
+
+  it("searches each owned weapon once, ranks them together, and equipping a result reproduces its value", async () => {
+    fresh();
+    const searched = await run("optimize", { character: "Hiyuki", weapons: true, top: 600 });
+    const weapons = searched.result.settings.weapons.searched.map((entry: Plain) => entry.weapon);
+    expect(weapons).toEqual(["Frostburn", "EmeraldOfGenesis", "Lumingloss"]);
+    const results = searched.result.results as Plain[];
+    expect(results.map((result) => result.value)).toEqual([...results.map((result) => result.value)].sort((a, b) => b - a));
+    expect(new Set(results.map((result) => result.weapon.weapon)).size).toBeGreaterThan(1);
+
+    // A result with another weapon: apply it (weapon + echoes) and recompute.
+    const other = results.find((result) => result.weapon.weapon === "Lumingloss")!;
+    expect(other.weapon.passiveUpdates).toBeTruthy();
+    const applied = await run("apply", {
+      character: "Hiyuki",
+      echoes: other.echoIds.join(","),
+      weapon: other.weapon.weaponId,
+      out: "lumingloss.json",
+    });
+    expect(applied.result.weapon).toMatchObject({ weapon: "Lumingloss", refinement: 5 });
+    const damage = await runAgentCommand("damage", { data: "lumingloss.json", character: "Hiyuki" }, runtime);
+    const attack = damage.result.attacks.find((entry: Plain) => entry.key === "ForeclaimingBladeLiberationBaseDMG");
+    expect(attack.average).toBe(Math.round(other.value));
+    const weaponsAfter = await runAgentCommand("weapons", { data: "lumingloss.json" }, runtime);
+    expect(weaponsAfter.result.weapons.find((entry: Plain) => entry.weaponId === "wp4").heldBy).toBe("Hiyuki");
+  });
+
+  it("leaves out copies other characters hold unless asked, and passives off gives no more than max", async () => {
+    fresh();
+    const backup = JSON.parse(files.get("/data/backup.json")!);
+    const inventory = JSON.parse(backup.data.inventory);
+    inventory.weapons.find((entry: Plain) => entry.weaponId === "wp3").equippedBy = "Changli";
+    const characters = JSON.parse(backup.data.character);
+    characters.characters.Changli = { characterLevel: "90", weapon: "EmeraldOfGenesis" };
+    backup.data.inventory = JSON.stringify(inventory);
+    backup.data.character = JSON.stringify(characters);
+    files.set("/data/held.json", JSON.stringify(backup));
+    const held = await runAgentCommand("optimize", { data: "held.json", character: "Hiyuki", weapons: true }, runtime);
+    expect(held.result.settings.weapons.excluded).toEqual([{ weaponId: "wp3", weapon: "EmeraldOfGenesis", heldBy: "Changli" }]);
+    const asked = await runAgentCommand(
+      "optimize",
+      { data: "held.json", character: "Hiyuki", weapons: true, "include-weapons": "wp3", top: 1 },
+      runtime,
+    );
+    expect(asked.result.settings.weapons.searched.map((entry: Plain) => entry.weapon)).toContain("EmeraldOfGenesis");
+
+    const max = await run("optimize", { character: "Hiyuki", weapons: true, "weapon-passives": "max", "exclude-weapons": "wp3,wp4", top: 1 });
+    const off = await run("optimize", { character: "Hiyuki", weapons: true, "weapon-passives": "off", "exclude-weapons": "wp3,wp4", top: 1 });
+    expect(off.result.results[0].value).toBeLessThan(max.result.results[0].value);
+  });
+});

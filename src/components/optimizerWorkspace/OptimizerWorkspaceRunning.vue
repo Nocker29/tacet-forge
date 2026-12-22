@@ -1,5 +1,19 @@
 <template>
   <div class="flex flex-col gap-4" data-test-optimizer-workspace-running>
+    <!-- Tacet Forge: weapon search, one full search per weapon. -->
+    <div
+      v-if="weaponRunProgress"
+      class="bg-base-200 rounded-xl p-3 flex items-center gap-3 text-sm"
+      role="status"
+      data-test-optimizer-workspace-running-weapon>
+      <img :src="weaponImageUrl(weaponRunProgress.weapon)" alt="" class="size-8 object-contain" />
+      <span>
+        <span class="font-semibold">Weapon {{ weaponRunProgress.index + 1 }} of {{ weaponRunProgress.total }}</span>
+        <span class="opacity-70">
+          &middot; {{ weaponMeta(weaponRunProgress.weapon)?.name ?? weaponRunProgress.weapon }} R{{ weaponRunProgress.refinement }}
+        </span>
+      </span>
+    </div>
     <!-- Phase tracker: the total loadout count isn't known upfront — the
          generator worker discovers it while it runs — so this makes the
          two overlapping phases visible instead of implying a fixed total
@@ -126,6 +140,8 @@
 import { computed, ref, watch } from "vue";
 import { displayInt } from "../../utils/numbers";
 import { formatOptimizerElapsed } from "./formatElapsed";
+import { weaponRunProgress } from "../../optimizer/weaponRunState";
+import { weaponImageUrl, weaponMeta } from "../../weapons/weaponInventory";
 import { formatTargetValue, getTargetLabel } from "./optimizerTargetDisplay";
 import OptimizerWorkspaceEchoAvatarStack from "./OptimizerWorkspaceEchoAvatarStack.vue";
 

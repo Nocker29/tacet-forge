@@ -35,6 +35,14 @@
             :class="i === 0 ? 'badge-primary' : ''">
             {{ i + 1 }}
           </span>
+          <img
+            v-if="row.weapon"
+            :src="weaponImageUrl(row.weapon.weapon)"
+            :alt="`${weaponMeta(row.weapon.weapon)?.name ?? row.weapon.weapon} R${row.weapon.refinement}`"
+            :title="`${weaponMeta(row.weapon.weapon)?.name ?? row.weapon.weapon} R${row.weapon.refinement}`"
+            class="size-8 object-contain shrink-0 rounded bg-base-300"
+            loading="lazy"
+            data-test-optimizer-workspace-row-weapon />
           <OptimizerWorkspaceEchoAvatarStack
             class="shrink-0"
             :loadout="row.loadout"></OptimizerWorkspaceEchoAvatarStack>
@@ -57,6 +65,7 @@
       :rank="selectedIndex"
       :loadout="selectedResult.loadout"
       :context="selectedResult.context"
+      :weapon="selectedResult.weapon ?? null"
       :character-element="characterElement"
       :all-damages="allDamages"
       :total-atk="totalAtk"
@@ -79,6 +88,8 @@ import { computed, ref, watch } from "vue";
 import OptimizerWorkspaceSpotlight from "./OptimizerWorkspaceSpotlight.vue";
 import OptimizerWorkspaceEchoAvatarStack from "./OptimizerWorkspaceEchoAvatarStack.vue";
 import { formatOptimizerElapsed } from "./formatElapsed";
+import { weaponImageUrl, weaponMeta } from "../../weapons/weaponInventory";
+import type { ResultWeapon } from "../../optimizer/weaponOptimizer";
 import { displayInt } from "../../utils/numbers";
 import { formatTargetValue, getTargetLabel } from "./optimizerTargetDisplay";
 import { getResultDeltaPercent, type OptimizerResultRow as DeltaRow } from "./optimizerResultDelta";
@@ -114,6 +125,8 @@ type OptimizerResultRow = {
   targetValue: number;
   loadout: unknown[];
   context: Record<string, unknown>;
+  /** Tacet Forge: set by the weapon search (src/optimizer/weaponOptimizer.ts). */
+  weapon?: ResultWeapon;
 };
 
 const selectedIndex = ref(0);
