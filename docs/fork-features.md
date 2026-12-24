@@ -166,3 +166,11 @@ point for agents: [AGENTS.md](../AGENTS.md); internals: [fork-agent.md](fork-age
 - Classic UI: the setting lives on the v3 optimizer screen; classic results don't show the weapon.
 - Agent CLI: `optimize --weapons` / `--no-weapons`, `--exclude-weapons`, `--include-weapons`,
   `--weapon-passives`; `apply --weapon <weaponId>`.
+- Unicode: `src/echoes/echoTextNormalize.ts` normalises imported echo text fields to NFC
+  (`prepareImport` and `importEchoesFromRaw`), so keys like "Jué" from other tools match the app's.
+
+## App text and languages
+
+Upstream's languages (vue-i18n, `src/i18n/ui/`) cover the fork too: fork UI text lives in
+`src/i18n/ui/<lang>/fork.json` (English values in every language for now), referenced as
+`t("fork.…")`. `common.appName` is "Tacet Forge" in every language.

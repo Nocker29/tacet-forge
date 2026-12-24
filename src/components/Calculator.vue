@@ -28,7 +28,7 @@
       v-if="isLiveResultBarEnabled"
       :character="character"
       :character-rarity="chosenChar.value?.basic?.rarity"
-      :character-name="chosenChar.value?.basic?.name"
+      :character-name="character ? characterDisplayName(character, chosenChar.value?.basic?.name) : undefined"
       :character-level="characterLevel"
       :element="chosenChar?.value?.basic?.element"
       :weapon-type="weaponType"
@@ -63,10 +63,6 @@
       :class="{ 'calculations__body--legacy': !isLiveResultBarEnabled }">
     <div ref="screensRef" class="calculations__screens">
       <div class="screen--character" v-show="curScreen === 'character'">
-        <div v-if="false" class="alert alert-success mb-6">
-          Version 3.6 content is now available
-        </div>
-
         <!-- Labs flag "UI Overhaul 3.0" (liveResultBar) off: legacy layout, untouched. -->
         <div v-if="!isLiveResultBarEnabled">
           <CalculatorCharacterSelect
@@ -139,7 +135,7 @@
           v-else-if="character"
           :key="characterBuildKey"
           :character="character"
-          :character-name="chosenChar.value?.basic?.name"
+          :character-name="character ? characterDisplayName(character, chosenChar.value?.basic?.name) : undefined"
           :weapon-type="weaponType"
           :signature-weapon="chosenChar.value?.basic?.signatureWeapon"
           :suggested-weapons="chosenChar.value?.basic?.suggestedWeapons"
@@ -487,6 +483,10 @@
 
 <script lang="ts">
 // @ts-nocheck
+import { DEFAULT_ENEMY_BASE_DEF } from "@wutheringtools/formulas";
+import { resolveEnemyBaseDef } from "../enemies/defenseLevel";
+import { resolveEnemyVulnerability } from "../enemies";
+import type { EnemyVulnerability } from "../enemies/vulnerability";
 import { pickStatParts } from "../utils/statDeltas";
 import {
   defineComponent,
@@ -623,6 +623,7 @@ import {
   type OptimizerRunSnapshot,
 } from "../calculator/optimizerRunSnapshot";
 import { displayPercentage, displayInt } from "../utils/numbers";
+import { characterDisplayName } from "../i18n/displayNames";
 
 export default defineComponent({
   name: "Calculator",
@@ -847,6 +848,9 @@ export default defineComponent({
     const tuneBreakBoost = ref(0);
     const isLoading = ref(false);
     const enemyLevel = ref(90);
+    const enemyBaseDef = ref(DEFAULT_ENEMY_BASE_DEF);
+    // The picked enemy's "takes X% more Tune Concord/Rupture DMG" (#827): looked up, never saved.
+    const enemyVulnerability = ref<EnemyVulnerability | null>(null);
     const enemyResist = ref(0.1);
     const enemyType = ref("Calamity");
     const characterElement = ref("");
@@ -978,6 +982,8 @@ export default defineComponent({
       }
       // update the enemy data
       enemyLevel.value = characters.value?.[charName]?.enemyLevel ?? 90;
+      enemyBaseDef.value = resolveEnemyBaseDef(characters.value?.[charName]?.enemyBaseDef);
+      enemyVulnerability.value = resolveEnemyVulnerability(characters.value?.[charName]?.enemyBrowserKey);
       enemyResist.value = characters.value?.[charName]?.enemyResist ?? 0.1;
       // update any elemental effects
       isSpectroFrazzleEnabled.value =
@@ -1089,6 +1095,8 @@ export default defineComponent({
         character.value,
         enemyType.value,
         strainStacks.value,
+        enemyBaseDef.value,
+        enemyVulnerability.value,
       );
       const damageData = calcDamages(context);
       // Bail if a newer calcAllDamages call has started since this one began
@@ -1107,6 +1115,8 @@ export default defineComponent({
       if (rotationsList.value.length) {
         const enemyConfig = {
           enemyLevel: enemyLevel.value,
+          enemyBaseDef: enemyBaseDef.value,
+          enemyBrowserKey: characters.value?.[character.value]?.enemyBrowserKey ?? null,
           enemyResist: enemyResist.value,
           enemyType: enemyType.value,
           spectroFrazzleStacks: spectroFrazzleStacks.value,
@@ -1202,6 +1212,8 @@ export default defineComponent({
 
     // seed initial enemy data with store data or default
     enemyLevel.value = characters.value?.[character.value]?.enemyLevel ?? 90;
+    enemyBaseDef.value = resolveEnemyBaseDef(characters.value?.[character.value]?.enemyBaseDef);
+    enemyVulnerability.value = resolveEnemyVulnerability(characters.value?.[character.value]?.enemyBrowserKey);
     enemyResist.value = characters.value?.[character.value]?.enemyResist ?? 0.1;
 
     // set the character value
@@ -1437,6 +1449,8 @@ export default defineComponent({
 
     const handleUpdatedEnemy = (data) => {
       enemyLevel.value = data.enemyLevel;
+      enemyBaseDef.value = resolveEnemyBaseDef(data.enemyBaseDef);
+      enemyVulnerability.value = resolveEnemyVulnerability(data.enemyBrowserKey);
       enemyResist.value = data.enemyResist;
       enemyType.value = data.enemyType;
       spectroFrazzleStacks.value = data.spectroFrazzleStacks;
@@ -1653,6 +1667,8 @@ export default defineComponent({
 
         // Enemy data
         enemyLevel: enemyLevel.value,
+        enemyBaseDef: enemyBaseDef.value,
+        enemyVulnerability: enemyVulnerability.value,
         enemyResist: enemyResist.value,
         enemyType: enemyType.value,
         isSpectroFrazzleEnabled: isSpectroFrazzleEnabled.value,
@@ -1994,6 +2010,8 @@ export default defineComponent({
         customBuffs: customBuffs.value ?? null,
         enemy: {
           enemyLevel: enemyLevel.value,
+          enemyBaseDef: enemyBaseDef.value,
+          enemyVulnerability: enemyVulnerability.value,
           enemyResist: enemyResist.value,
           enemyType: enemyType.value,
           isSpectroFrazzleEnabled: isSpectroFrazzleEnabled.value,
@@ -2240,6 +2258,7 @@ export default defineComponent({
     });
 
     return {
+      characterDisplayName,
       allDamages,
       buildStatValues,
       liveResultBarBuildStatValues,
@@ -2426,6 +2445,9 @@ export default defineComponent({
 // to behave as if it were still a direct child of the outer grid, unchanged.
 .calculations__body--legacy {
   display: contents;
+  // No box, so nothing to clip: drops the base class's overflow: hidden, which
+  // made Cypress read everything inside as hidden by a 0x0 parent.
+  overflow: visible;
 }
 
 .calculations__screens {

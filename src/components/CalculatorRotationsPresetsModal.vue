@@ -1,15 +1,17 @@
 <template>
-  <dialog
-    ref="dialogEl"
-    class="modal"
+  <AppModal
+    ref="modalRef"
+    :title="t('rotations.presets.title')"
+    box-class="max-w-lg"
+    :lazy="false"
+    :sheet="false"
+    close-test-attr="data-test-rotations-presets-cancel"
     data-test-rotations-presets-modal
     @close="isOpen = false">
-    <div class="modal-box max-w-lg" data-test-rotations-presets>
-      <h3 class="text-lg font-bold">Rotation presets</h3>
-
-      <div class="flex flex-col gap-2 mt-2 max-h-[60vh] overflow-y-auto">
+    <div data-test-rotations-presets>
+      <div class="flex flex-col gap-2">
         <div v-if="!presets.length" class="text-sm opacity-70">
-          No presets are available for {{ characterName }} yet.
+          {{ t("rotations.presets.none", { name: characterDisplayName(characterName) }) }}
         </div>
         <div
           v-for="preset in presets"
@@ -18,36 +20,28 @@
           <div class="card-body">
             <h4 class="card-title text-base">{{ preset.name }}</h4>
             <p class="text-sm">{{ preset.description }}</p>
-            <p class="italic text-sm opacity-80">Author: {{ preset.author }}</p>
+            <p class="italic text-sm opacity-80">{{ t("rotations.presets.author", { name: preset.author }) }}</p>
             <button
               type="button"
               class="btn btn-primary btn-sm w-fit"
               @click="emit('import', preset)">
-              Import
+              {{ t("rotations.import") }}
             </button>
           </div>
         </div>
       </div>
-
-      <div class="modal-action">
-        <button
-          type="button"
-          class="btn btn-sm"
-          data-test-rotations-presets-cancel
-          @click="isOpen = false">
-          Close
-        </button>
-      </div>
     </div>
-    <form method="dialog" class="modal-backdrop" @submit.prevent="isOpen = false">
-      <button type="submit">close</button>
-    </form>
-  </dialog>
+  </AppModal>
 </template>
 
 <script setup lang="ts">
+import { characterDisplayName } from "../i18n/displayNames";
+import { useUiText } from "../i18n/ui";
 import { ref, watch } from "vue";
 import type { CharacterRotationPreset } from "../characters/rotationExportImport";
+import AppModal from "./AppModal.vue";
+
+const { t } = useUiText();
 
 defineProps<{
   presets: CharacterRotationPreset[];
@@ -59,15 +53,13 @@ const emit = defineEmits<{
 }>();
 
 const isOpen = defineModel<boolean>("open", { default: false });
-const dialogEl = ref<HTMLDialogElement | null>(null);
+const modalRef = ref<InstanceType<typeof AppModal> | null>(null);
 
 watch(isOpen, (open) => {
-  const el = dialogEl.value;
-  if (!el) return;
   if (open) {
-    if (!el.open) el.showModal();
-  } else if (el.open) {
-    el.close();
+    modalRef.value?.triggerOpenModal();
+  } else {
+    modalRef.value?.triggerCloseModal();
   }
 });
 </script>

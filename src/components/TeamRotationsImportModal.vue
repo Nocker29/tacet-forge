@@ -1,17 +1,19 @@
 <template>
-  <dialog
-    ref="dialogEl"
-    class="modal"
+  <AppModal
+    ref="modalRef"
+    :title="t('teamRotations.importTeamModal.title')"
+    box-class="max-w-lg"
+    :lazy="false"
+    :sheet="false"
+    close-test-attr="data-test-team-rotations-import-cancel"
     data-test-team-rotations-import-modal
     @close="isOpen = false">
-    <div class="modal-box max-w-lg" data-test-team-rotations-import>
-      <h3 class="text-lg font-bold">Import a team</h3>
-
-      <div class="flex flex-col gap-4 mt-2">
+    <div data-test-team-rotations-import>
+      <div class="flex flex-col gap-4">
         <div>
-          <h4 class="font-semibold text-sm mb-1">Import from text</h4>
+          <h4 class="font-semibold text-sm mb-1">{{ t("rotations.importModal.fromText") }}</h4>
           <p class="text-sm opacity-80">
-            Paste a team exported from Team Rotations (or a preset's data) below.
+            {{ t("teamRotations.importTeamModal.fromTextHint") }}
           </p>
           <textarea
             v-model="importText"
@@ -23,12 +25,12 @@
             class="btn btn-primary btn-sm mt-2"
             data-test-team-rotations-import-text-button
             @click="handleImportFromText">
-            Import
+            {{ t("rotations.import") }}
           </button>
         </div>
         <div>
-          <h4 class="font-semibold text-sm mb-1">Import from file</h4>
-          <p class="text-sm opacity-80">Upload a team .json file exported from Team Rotations.</p>
+          <h4 class="font-semibold text-sm mb-1">{{ t("rotations.importModal.fromFile") }}</h4>
+          <p class="text-sm opacity-80">{{ t("teamRotations.importTeamModal.fromFileHint") }}</p>
           <input
             type="file"
             accept=".json"
@@ -37,57 +39,46 @@
             @change="handleImportFileSelected" />
         </div>
       </div>
-
-      <div class="modal-action">
-        <button
-          type="button"
-          class="btn btn-sm"
-          data-test-team-rotations-import-cancel
-          @click="isOpen = false">
-          Cancel
-        </button>
-      </div>
     </div>
-    <form method="dialog" class="modal-backdrop" @submit.prevent="isOpen = false">
-      <button type="submit">close</button>
-    </form>
-  </dialog>
+  </AppModal>
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { ref, watch } from "vue";
 import { useToast } from "../composables/useToast";
 import { parseTeamImportPayload, type TeamExportData } from "../teamRotations/exportImport";
+import AppModal from "./AppModal.vue";
+
+const { t } = useUiText();
 
 const emit = defineEmits<{
   import: [data: TeamExportData];
 }>();
 
 const isOpen = defineModel<boolean>("open", { default: false });
-const dialogEl = ref<HTMLDialogElement | null>(null);
+const modalRef = ref<InstanceType<typeof AppModal> | null>(null);
 const importText = ref("");
 const { showToast } = useToast();
 
 watch(isOpen, (open) => {
-  const el = dialogEl.value;
-  if (!el) return;
   if (open) {
-    if (!el.open) el.showModal();
+    modalRef.value?.triggerOpenModal();
   } else {
-    if (el.open) el.close();
+    modalRef.value?.triggerCloseModal();
     importText.value = "";
   }
 });
 
 function handleImportFromText() {
   if (!importText.value.trim()) {
-    showToast("Paste a team's exported JSON first.", "error");
+    showToast(t("teamRotations.importTeamModal.pasteFirst"), "error");
     return;
   }
   try {
     emit("import", parseTeamImportPayload(importText.value));
   } catch (e) {
-    showToast(e instanceof Error ? e.message : "Failed to import that team.", "error");
+    showToast(e instanceof Error ? e.message : t("teamRotations.importTeamModal.failed"), "error");
   }
 }
 
@@ -99,13 +90,13 @@ function handleImportFileSelected(event: Event) {
   reader.onload = (e) => {
     const raw = e.target?.result;
     if (typeof raw !== "string") {
-      showToast("Couldn't read that file.", "error");
+      showToast(t("rotations.importModal.unreadable"), "error");
       return;
     }
     try {
       emit("import", parseTeamImportPayload(raw));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to import that team.", "error");
+      showToast(err instanceof Error ? err.message : t("teamRotations.importTeamModal.failed"), "error");
     }
   };
   reader.readAsText(file);

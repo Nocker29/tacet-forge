@@ -33,8 +33,9 @@
       game window or upload a recording so the app can read your echoes'
       stats automatically. Both options are processed entirely in your
       browser — nothing is uploaded to a server, no video or screen capture
-      ever leaves your device, and no frames or images are kept once
-      you're done. Closing the scanner (including pressing Escape) stops
+      ever leaves your device, and captured frames aren't kept. The in-game snapshots
+      you review stay only in this tab until you save, start over, leave this page or close the
+      tab. Closing the scanner (including pressing Escape) stops
       screen sharing immediately, the same as clicking "Stop scanning."
     </p>
     <h2>Changes</h2>
@@ -48,7 +49,7 @@
   <div v-else class="page-privacy page-privacy--v3 flex flex-col gap-8">
     <header class="flex flex-col gap-2 max-w-3xl">
       <h1 class="text-3xl sm:text-4xl font-extrabold text-base-content">Your data stays on your device</h1>
-      <p class="text-lg leading-relaxed">There's no account and nothing to log in to. Here's where your data goes.</p>
+      <p class="text-lg leading-relaxed">You don't need an account. Here's where your data goes.</p>
     </header>
 
     <section class="flex flex-wrap gap-4 items-center" aria-label="Where your data goes" data-test-privacy-diagram>
@@ -123,8 +124,9 @@
               your game window or upload a recording so the app can read your
               echoes' stats automatically. Both options are processed entirely
               in your browser — nothing is uploaded to a server, no video or
-              screen capture ever leaves your device, and no frames or images
-              are kept once you're done. Closing the scanner (including
+              screen capture ever leaves your device, and captured frames
+              aren't kept. The in-game snapshots you review stay only in this
+              tab until you save, start over, leave this page or close the tab. Closing the scanner (including
               pressing Escape) stops screen sharing immediately, the same as
               clicking "Stop scanning."
             </p>
@@ -167,7 +169,9 @@ const DEVICE_ITEMS = [
   { title: "Echo inventory", body: "Saved in local storage" },
   { title: "Settings", body: "Saved in local storage" },
   // The echo scanner is off in Tacet Forge (src/utils/forkFeatures.ts).
-  ...(SCANNER_ENABLED ? [{ title: "Screen share and video", body: "Read here, then discarded. Nothing is kept." }] : []),
+  ...(SCANNER_ENABLED
+    ? [{ title: "Screen share and video", body: "Read here and never uploaded. Review snapshots stay only in this tab until you save, start over, leave this page or close the tab." }]
+    : []),
 ];
 </script>
 

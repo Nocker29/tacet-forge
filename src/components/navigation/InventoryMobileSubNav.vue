@@ -11,8 +11,8 @@
         <img
           src="https://ryanbenson.github.io/wuthering-waves-assets/images/echoes.png"
           class="size-7"
-          alt="Your Echoes" />
-        Echoes
+          :alt="t('nav.echoes')" />
+        {{ t("nav.echoes") }}
       </a>
     </li>
     <li class="h-9 my-0.5 mb-2">
@@ -23,7 +23,6 @@
         data-test-inventory-mobile-nav="presets">
         <svg width="24" height="24" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" class="preset-icon">
           <g class="layer">
-            <title>Layer 1</title>
             <g id="SVGRepo_bgCarrier" stroke-width="0"/>
             <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"/>
             <g id="SVGRepo_iconCarrier">
@@ -34,7 +33,7 @@
             </g>
           </g>
         </svg>
-        Presets
+        {{ t("nav.presets") }}
       </a>
     </li>
     <li class="mb-2">
@@ -44,14 +43,19 @@
         class="text-white hover:text-primary"
         data-test-inventory-mobile-nav="weapons">
         <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/T_IconAchv_014.png" class="size-7" alt="" />
-        Weapons
+        {{ t("fork.nav.weapons") }}
       </a>
     </li>
   </ul>
 </template>
 
 <script>
+import { useUiText } from "../../i18n/ui";
+
 export default {
+  setup() {
+    return useUiText();
+  },
   name: "CalculatorMobileSubNav",
   props: {
     screen: {

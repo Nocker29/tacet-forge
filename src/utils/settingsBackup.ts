@@ -12,6 +12,7 @@
  * On import we apply pending transforms from meta.version, then mark current.
  */
 import { findLowLevelEchoes, type LowLevelEchoes } from "../echoes/echoLevel";
+import { normalizeEchoText } from "../echoes/echoTextNormalize";
 import { useCharacterStore } from "../stores/character";
 import { useInventoryStore } from "../stores/inventory";
 import { useTeamRotationsStore } from "../stores/teamRotations";
@@ -185,6 +186,9 @@ export function prepareImport(raw: string): PreparedImport {
       throw new BackupImportError(`The backup's ${key === "teamRotations" ? "teams" : key} data can't be read.`);
     }
   }
+  // Tacet Forge: accented keys from other tools in the app's Unicode form (NFC).
+  const inventory = prepared.inventory as { echoes?: unknown } | null;
+  if (inventory && Array.isArray(inventory.echoes)) inventory.echoes = inventory.echoes.map(normalizeEchoText);
   const check = checkStoreStates(prepared);
   if (!check.ok) throw new BackupImportError(`The backup was not imported: ${check.error}`);
   return prepared;
@@ -304,7 +308,9 @@ export async function importEchoesFromRaw(
   if (!Array.isArray(list)) throw new BackupImportError("Echoes must be a JSON list of echo objects.");
   if (hasForbiddenKeys(list)) throw new BackupImportError("The file contains unsafe keys.");
   // Entries that aren't echoes (or carry text where numbers belong) are left out.
-  const parsed = list.filter((echo, index) => checkImportedEcho(echo, `#${index + 1}`).ok);
+  const parsed = list
+    .map(normalizeEchoText)
+    .filter((echo, index) => checkImportedEcho(echo, `#${index + 1}`).ok);
   const invalid = list.length - parsed.length;
   if (!parsed.length) throw new BackupImportError("No valid echoes found in the list.");
   let candidates = parsed;

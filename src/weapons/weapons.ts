@@ -59,6 +59,7 @@ const broadbladesList = {
     { key: "Discord", name: "Discord", mainStat: "EnergyRegen" },
     { key: "HeliosCleaver", name: "Helios Cleaver", mainStat: "ATK" },
     { key: "MeditationsonMercy", name: "Meditations on Mercy", mainStat: "ATK" },
+    { key: "OldFang", name: "Old Fang", mainStat: "CritRate" },
     { key: "WaningRedshift", name: "Waning Redshift", mainStat: "ATK" },
   ],
   three: [
@@ -86,6 +87,7 @@ const rectifiersList = {
     { key: "FreezeFrame", name: "Freeze Frame", mainStat: "CritRate" },
     { key: "LetheanElegy", name: "Lethean Elegy", mainStat: "CritRate" },
     { key: "LuminousHymn", name: "Luminous Hymn", mainStat: "CritRate" },
+    { key: "NightmaresDesire", name: "Nightmare's Desire", mainStat: "CritRate" },
     { key: "RimeDrapedSprouts", name: "Rime-Draped Sprouts", mainStat: "CritDMG" },
     { key: "StellarSymphony", name: "Stellar Symphony", mainStat: "EnergyRegen" },
     { key: "Stringmaster", name: "Stringmaster", mainStat: "CritRate" },
@@ -121,6 +123,7 @@ const pistolsList = {
   five: [
     { key: "Lullaby", name: "Lullaby", mainStat: "EnergyRegen" },
     { key: "LuxUmbra", name: "Lux & Umbra", mainStat: "CritDMG" },
+    // { key: "Meow", name: "Meow", mainStat: "EnergyRegen" },
     { key: "PhasicHomogenizer", name: "Phasic Homogenizer", mainStat: "CritDMG" },
     { key: "SkullThrasher", name: "Skull Thrasher", mainStat: "CritDMG" },
     { key: "SpectralTrigger", name: "Spectral Trigger", mainStat: "CritDMG" },
@@ -183,6 +186,17 @@ const gauntletsList = {
   two: [{ key: "TyroGauntlets", name: "Tyro Gauntlets", mainStat: "ATK" }],
   one: [{ key: "TrainingGauntlets", name: "Training Gauntlets", mainStat: "ATK" }],
 };
+
+/** A weapon's English name by key, from the lists above (null for an unknown key). */
+export function getWeaponRegistryName(key: string): string | null {
+  for (const list of [swordsList, broadbladesList, rectifiersList, pistolsList, gauntletsList]) {
+    for (const rarity of Object.values(list)) {
+      const found = (rarity as Array<{ key: string; name: string }>).find((weapon) => weapon.key === key);
+      if (found) return found.name;
+    }
+  }
+  return null;
+}
 
 export function getWeaponsByType(type: string) {
   if (type === "Swords") {

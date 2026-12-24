@@ -1,27 +1,27 @@
 <template>
   <div>
     <div class="buffs__header mb-2 rounded-lg bg-base-200 p-1 pl-3 min-h-10 flex items-center">
-      <h3 class="text-sm font-semibold">Character Buffs</h3>
+      <h3 class="text-sm font-semibold">{{ t("character.buffsTitle") }}</h3>
     </div>
-    <div class="flex flex-wrap gap-2 mb-2 px-2" role="group" aria-label="Change all character buffs">
+    <div class="flex flex-wrap gap-2 mb-2 px-2" role="group" :aria-label="t('fork.buffs.changeAll')">
       <button
         type="button"
         class="btn btn-sm"
         data-test-character-buffs-enable-all
         @click="enableAllCharacterBuffs">
-        Enable all
+        {{ t("common.enableAll") }}
       </button>
       <button
         type="button"
         class="btn btn-sm"
         data-test-character-buffs-max-all
         @click="maxAllCharacterBuffs">
-        Max all
+        {{ t("common.maxAll") }}
       </button>
     </div>
     <div v-if="buffs" class="character__buffs p-2">
       <div v-if="statBonusGrid" class="stat-bonus-grid mb-4 relative mt-4">
-        <div class="label-stylized">Stat Bonuses</div>
+        <div class="label-stylized">{{ t("character.statBonuses") }}</div>
         <div
           v-for="(row, rowIndex) in statBonusGrid"
           :key="rowIndex"
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { getEffectiveMaxStacks, getSelectedTeammateBuffs } from "../characters/effectiveBuffStacks";
@@ -74,10 +75,13 @@ import {
   type BuffCategory,
   type MutuallyExclusiveRef,
 } from "../characters/mutuallyExclusiveBuffs";
+import { statBonusTooltip } from "../i18n/ui/labels";
 import { isStatBonusBuff } from "../characters/statBonusBuffs";
-import { getSubStatIconByType } from "../echoes/stats";
+import { getReadableSubStatLabel, getSubStatIconByType } from "../echoes/stats";
 import { useCharacterStore } from "../stores/character";
 import CalculatorCharacterBuff from "./CalculatorCharacterBuff.vue";
+
+const { t } = useUiText();
 
 interface StatBonusModifier {
   modifier?: string;
@@ -170,7 +174,11 @@ const statBonusGrid = computed((): StatBonusGridCell[][] | null => {
     return groupBuffs.map((buff) => ({
       key: buff.key,
       icon,
-      details: buff.details,
+      details: statBonusTooltip(
+        buff.details,
+        (modifier && getReadableSubStatLabel(modifier)) || modifier || "",
+        buff.modifiers?.[0]?.modifierValue ?? 0,
+      ),
     }));
   });
 });

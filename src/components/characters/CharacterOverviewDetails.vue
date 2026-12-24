@@ -1,8 +1,8 @@
 <template>
-  <AppChooserModal
+  <AppModal
     ref="modalRef"
     :title="character ? `${character.name}'s build` : ''"
-    max-width-class="max-w-5xl"
+    box-class="max-w-5xl"
     close-test-attr="data-test-character-details-close"
     @close="emit('close')">
     <template v-if="character">
@@ -163,7 +163,7 @@
         </button>
       </div>
     </template>
-  </AppChooserModal>
+  </AppModal>
 </template>
 
 <script setup lang="ts">
@@ -179,7 +179,7 @@ import { subStatIconMap, subStatLabelMap } from "../../echoes/stats";
 import { useCharacterOverview } from "../../composables/useCharacterOverview";
 import { useTeamSubstatScoreRollup } from "../../composables/useTeamSubstatScoreRollup";
 import { getRatingBadgeClasses } from "../../composables/useEchoRating";
-import AppChooserModal from "../AppChooserModal.vue";
+import AppModal from "../AppModal.vue";
 import AppImage from "../AppImage.vue";
 import CalculatorBuildCardWeaponPanel from "./CharacterWeaponPanel.vue";
 import CalculatorOptimizerResultLoadoutEcho from "../CalculatorOptimizerResultLoadoutEcho.vue";
@@ -194,7 +194,7 @@ const emit = defineEmits<{
   delete: [key: string];
 }>();
 
-const modalRef = ref<InstanceType<typeof AppChooserModal> | null>(null);
+const modalRef = ref<InstanceType<typeof AppModal> | null>(null);
 
 // Priority: the user is waiting on this one, don't queue it behind the cards.
 const { record, echoes, stats, tuneBreakBoost, weapon, isLoading, error } = useCharacterOverview(

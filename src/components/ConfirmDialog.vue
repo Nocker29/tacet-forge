@@ -5,7 +5,7 @@
       class="modal confirm-dialog"
       @close="handleDialogClose">
       <form method="dialog" class="modal-backdrop" @submit.prevent="handleCancel">
-        <button type="submit">close</button>
+        <button type="submit">{{ t("common.closeBackdrop") }}</button>
       </form>
       <div v-if="confirmRequest" class="modal-box">
         <h3 v-if="confirmRequest.title" class="text-lg font-bold">
@@ -20,6 +20,13 @@
           </li>
         </ul>
         <div class="modal-action flex-wrap">
+          <button
+            v-if="confirmRequest.discardLabel"
+            type="button"
+            class="btn btn-error btn-outline me-auto"
+            @click="handleDiscard">
+            {{ confirmRequest.discardLabel }}
+          </button>
           <button type="button" class="btn" @click="handleCancel">
             {{ confirmRequest.cancelLabel }}
           </button>
@@ -48,8 +55,11 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { confirmButtonClasses, useConfirm } from "../composables/useConfirm";
+
+const { t } = useUiText();
 
 const { confirmRequest, settle } = useConfirm();
 const dialogEl = ref<HTMLDialogElement | null>(null);
@@ -72,6 +82,10 @@ function syncDialog() {
 
 function handleConfirm() {
   settle(true);
+}
+
+function handleDiscard() {
+  settle("discard");
 }
 
 function handleCancel() {

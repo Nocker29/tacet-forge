@@ -2,36 +2,14 @@
   <div class="bg-base-200 rounded-xl p-4 flex flex-col gap-4" data-test-optimizer-workspace-spotlight>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="badge" :class="rank === 0 ? 'badge-primary' : ''">
-        Loadout #{{ rank + 1 }}{{ rank === 0 ? " · Best overall" : "" }}
+        {{ rank === 0 ? t("optimizer.spotlight.best", { n: rank + 1 }) : t("optimizer.spotlight.loadout", { n: rank + 1 }) }}
       </span>
-      <div v-if="isEquipped" class="flex flex-wrap items-center justify-end gap-2">
-        <button
-          v-if="hasBuffChanges"
-          type="button"
-          class="btn btn-sm btn-outline"
-          v-tooltip="'Turn on the main echo buff and set effects this result used, so your build\'s numbers match'"
-          @click="syncBuffs"
-          data-test-loadout-sync-buffs>
-          Use optimizer buffs
-        </button>
-        <span v-tooltip="'These echoes are already equipped on this resonator, with the same main echo'">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            disabled
-            data-test-optimizer-workspace-equip-btn
-            data-test-loadout-equipped>
-            Already equipped
-          </button>
-        </span>
-      </div>
-      <button
-        v-else
-        class="btn btn-primary btn-sm"
-        @click="equipLoadout"
-        data-test-optimizer-workspace-equip-btn>
-        Equip loadout
-      </button>
+      <OptimizerEquipButton
+        :character="character"
+        :loadout="loadout as LoadoutEcho[]"
+        test-attr="data-test-optimizer-workspace-equip-btn"
+        :label="t('optimizer.spotlight.equip')"
+        :weapon="weapon ?? null" />
     </div>
 
     <div
@@ -42,9 +20,9 @@
       <div class="min-w-0">
         <div class="text-sm font-semibold truncate">{{ weaponName }}</div>
         <div class="text-xs opacity-60">
-          R{{ weapon.refinement }} · Lv {{ weapon.level }}
-          <template v-if="weapon.isCurrent"> · your current weapon</template>
-          <template v-else-if="weaponHolderName"> · now on {{ weaponHolderName }}</template>
+          {{ t("fork.weaponSearch.rankLevel", { rank: weapon.refinement, level: weapon.level }) }}
+          <template v-if="weapon.isCurrent">{{ ` · ${t("fork.weaponSearch.currentWeapon")}` }}</template>
+          <template v-else-if="weaponHolderName">{{ ` · ${t("fork.weaponSearch.nowOn", { name: weaponHolderName })}` }}</template>
         </div>
       </div>
     </div>
@@ -99,7 +77,7 @@
             type="button"
             class="btn btn-xs btn-neutral"
             @click="showRotationDetails = !showRotationDetails">
-            {{ showRotationDetails ? "Hide" : "Show" }} Details
+            {{ showRotationDetails ? t("optimizer.spotlight.hideDetails") : t("optimizer.spotlight.showDetails") }}
           </button>
         </div>
         <CalculatorOptimizerResultRotationDamage
@@ -114,13 +92,13 @@
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between gap-2">
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
-            Character stats &middot; highlights
+            {{ t("optimizer.spotlight.highlights") }}
           </div>
           <button
             type="button"
             class="btn btn-xs btn-neutral"
             @click="showFullStats = !showFullStats">
-            {{ showFullStats ? "Hide" : "Show" }} Details
+            {{ showFullStats ? t("optimizer.spotlight.hideDetails") : t("optimizer.spotlight.showDetails") }}
           </button>
         </div>
         <OptimizerWorkspaceResultHighlights
@@ -150,6 +128,9 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../../i18n/ui";
+import { kitAttack } from "../../i18n/kitText";
+import OptimizerEquipButton from "../OptimizerEquipButton.vue";
 import type { CurrentStatParts } from "../../utils/statDeltas";
 import { computed, ref } from "vue";
 import CalculatorOptimizerResultLoadoutEcho from "../CalculatorOptimizerResultLoadoutEcho.vue";
@@ -161,15 +142,14 @@ import CalculatorOptimizerResultRotationDamage, {
 import CalculatorOptimizerResultStats from "../CalculatorOptimizerResultStats.vue";
 import OptimizerWorkspaceResultHighlights from "./OptimizerWorkspaceResultHighlights.vue";
 import { sortLoadoutForDisplay } from "./optimizerLoadoutSort";
-import { buildCharacterBuffUpdatesFromOptimizer } from "../../calculator/syncOptimizerBuffs";
+import type { LoadoutEcho } from "../../calculator/syncOptimizerBuffs";
 import { useCharacterStore } from "../../stores/character";
 import { useInventoryStore } from "../../stores/inventory";
-import { useLoadoutEquipped } from "../../composables/useEchoEquippedBy";
-import { useWeaponEquip } from "../../composables/useWeaponEquip";
 import { getCharacterRosterDisplayName } from "../../characters/characters";
 import { weaponHolder, weaponImageUrl, weaponMeta, type InventoryWeapon } from "../../weapons/weaponInventory";
 import type { ResultWeapon } from "../../optimizer/weaponOptimizer";
-import { useOptimizerBuffSync } from "../../composables/useOptimizerBuffSync";
+
+const { t } = useUiText();
 
 defineOptions({ name: "OptimizerWorkspaceSpotlight" });
 
@@ -200,8 +180,6 @@ const props = withDefaults(
   },
 );
 
-const characterStore = useCharacterStore();
-const inventoryStore = useInventoryStore();
 const showFullStats = ref(false);
 const showRotationDetails = ref(false);
 
@@ -212,8 +190,10 @@ const contextTargetType = computed(() => context.value.targetType as string | un
 
 const attackLabel = computed(() => {
   if (contextTargetType.value !== "Attack") return undefined;
-  const attacks = context.value.attacks as Array<{ label?: string }> | undefined;
-  return attacks?.[0]?.label;
+  const attacks = context.value.attacks as Array<{ key?: string; label?: string }> | undefined;
+  const label = attacks?.[0]?.label;
+  // In the chosen language (#783).
+  return label ? kitAttack(props.character, attacks?.[0]?.key, label) : label;
 });
 
 type AttackResultRow = Record<string, unknown> & { damage: Record<string, unknown> };
@@ -247,79 +227,14 @@ const finalStats = computed(
   () => (context.value.finalStats ?? {}) as Record<string, number> & { totalCritDMG?: number },
 );
 
-const loadoutEchoIds = computed(() =>
-  props.loadout.map((echo) => (echo as { echoId?: string } | undefined)?.echoId),
-);
-const echoesEquipped = useLoadoutEquipped(loadoutEchoIds, () => props.character);
-
-// Tacet Forge: a weapon-search result is equipped when its weapon is too.
-const { equipOwnedWeapon } = useWeaponEquip();
+// Tacet Forge: the weapon a weapon-search result used (OptimizerEquipButton puts it on).
+const characterStore = useCharacterStore();
+const inventoryStore = useInventoryStore();
 const weaponName = computed(() => (props.weapon ? (weaponMeta(props.weapon.weapon)?.name ?? props.weapon.weapon) : ""));
-const weaponCopy = computed(() =>
-  props.weapon?.weaponId
-    ? ((inventoryStore.weapons ?? []) as InventoryWeapon[]).find((item) => item.weaponId === props.weapon!.weaponId) ?? null
-    : null,
-);
 const weaponHolderName = computed(() => {
-  const holder = weaponCopy.value ? weaponHolder(weaponCopy.value, characterStore.characters) : null;
+  const id = props.weapon?.weaponId;
+  const copy = id ? ((inventoryStore.weapons ?? []) as InventoryWeapon[]).find((item) => item.weaponId === id) : null;
+  const holder = copy ? weaponHolder(copy, characterStore.characters) : null;
   return holder && holder !== props.character ? getCharacterRosterDisplayName(holder) : null;
 });
-const weaponEquipped = computed(() => {
-  const weapon = props.weapon;
-  if (!weapon) return true;
-  const record = (characterStore.characters[props.character] ?? {}) as Record<string, any>;
-  const settings = record.weapons?.[weapon.weapon] ?? {};
-  const passives = (record.weaponPassives ?? {}) as Record<string, { isEnabled?: boolean; stacks?: number }>;
-  const passivesMatch = Object.entries(weapon.passiveUpdates ?? {}).every(
-    ([key, wanted]) =>
-      Boolean(passives[key]?.isEnabled) === wanted.isEnabled &&
-      (wanted.stacks == null || Number(passives[key]?.stacks ?? 0) === wanted.stacks),
-  );
-  return (
-    record.weapon === weapon.weapon &&
-    String(settings.refinement ?? "1") === weapon.refinement &&
-    String(settings.weaponLevel ?? "90") === weapon.level &&
-    passivesMatch
-  );
-});
-const isEquipped = computed(() => echoesEquipped.value && weaponEquipped.value);
-const { hasBuffChanges, syncBuffs } = useOptimizerBuffSync(
-  () => props.character,
-  () => props.loadout as Array<{ echo?: string; echoId?: string }>,
-);
-
-async function equipLoadout() {
-  if (isEquipped.value) return;
-  // Tacet Forge: the result's weapon first; asks before taking a copy from
-  // another character, and nothing changes if the user says no.
-  if (props.weapon && !weaponEquipped.value) {
-    if (props.weapon.weaponId) {
-      if (!(await equipOwnedWeapon(props.weapon.weaponId, props.character))) return;
-    } else {
-      await characterStore.setCharacterData(props.character, {
-        weapon: props.weapon.weapon,
-        weapons: { [props.weapon.weapon]: { refinement: props.weapon.refinement, weaponLevel: props.weapon.level } },
-      });
-    }
-    // The passive settings the search used, so the calculator shows this result's number.
-    if (props.weapon.passiveUpdates) {
-      await characterStore.setCharacterData(props.character, { weaponPassives: props.weapon.passiveUpdates });
-    }
-  }
-  characterStore.applyEchoLoadout(props.character, {
-    echoIds: loadoutEchoIds.value,
-    presetId: null,
-    fillSlots: props.loadout.length,
-  });
-
-  const characterData = characterStore.characters[props.character] ?? {};
-  const buffUpdates = buildCharacterBuffUpdatesFromOptimizer(
-    characterData,
-    props.loadout as Array<{ echo?: string; echoId?: string }>,
-    (echoId) => inventoryStore.getEchoById(echoId)?.echo,
-  );
-  if (buffUpdates.mainEcho || buffUpdates.echoSetPassives) {
-    await characterStore.setCharacterData(props.character, buffUpdates);
-  }
-}
 </script>

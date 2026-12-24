@@ -144,7 +144,7 @@
       </li>
     </ul>
 
-    <AppChooserModal ref="pickerRef" title="Add a weapon" close-test-attr="data-test-inventory-weapons-picker-close">
+    <AppModal ref="pickerRef" title="Add a weapon" close-test-attr="data-test-inventory-weapons-picker-close">
       <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
           <input
@@ -200,14 +200,14 @@
         </li>
       </ul>
       <p v-if="!pickerList.length" class="p-4 text-sm opacity-70">No weapons match.</p>
-    </AppChooserModal>
+    </AppModal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
-import AppChooserModal from "./AppChooserModal.vue";
+import AppModal from "./AppModal.vue";
 import { useInventoryStore } from "../stores/inventory";
 import { useCharacterStore } from "../stores/character";
 import { useToast } from "../composables/useToast";
@@ -332,7 +332,7 @@ function addFromCharacters() {
 }
 
 // Picker
-const pickerRef = ref<InstanceType<typeof AppChooserModal> | null>(null);
+const pickerRef = ref<InstanceType<typeof AppModal> | null>(null);
 const pickerSearch = ref("");
 const pickerType = ref<WeaponType | "all">("all");
 const pickerRank = ref("1");

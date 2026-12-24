@@ -1,27 +1,26 @@
 <template>
-  <h3 class="text-2xl font-bold mb-4">Overwrite your existing data</h3>
+  <h3 class="text-2xl font-bold mb-4">{{ t("settings.overwriteTitle") }}</h3>
 
   <div class="card card-bordered card-compact bg-base-100 shadow mb-2">
     <div class="card-body">
-      <h3 class="card-title">Import from text</h3>
+      <h3 class="card-title">{{ t("settings.importFromText") }}</h3>
       <p>
-        Import your character data? Paste your data here. This will overwrite
-        your existing data.
+        {{ t("settings.importTextDescription") }}
       </p>
       <textarea
         v-model="importedRawCharacterData"
         class="textarea textarea-bordered"
         data-test-import-raw-text></textarea>
       <button @click="importRawCharacterData" class="btn btn-error" data-test-import-raw-button>
-        Confirm Import
+        {{ t("settings.confirmImport") }}
       </button>
     </div>
   </div>
 
   <div class="card card-bordered card-compact bg-base-100 shadow mb-2">
     <div class="card-body">
-      <h3 class="card-title">Import from file</h3>
-      <p>Upload your character data? This will overwrite your existing data.</p>
+      <h3 class="card-title">{{ t("settings.importFromFile") }}</h3>
+      <p>{{ t("settings.importFileDescription") }}</p>
       <input
         type="file"
         @change="handleFileUpload"
@@ -32,18 +31,18 @@
         readonly
         class="textarea textarea-bordered"></textarea>
       <button @click="confirmUpload" class="btn btn-error">
-        Confirm Overwrite with File Data
+        {{ t("settings.confirmOverwriteFile") }}
       </button>
     </div>
   </div>
 
-  <h3 class="text-2xl font-bold mb-4">Import echoes</h3>
+  <h3 class="text-2xl font-bold mb-4">{{ t("settings.importEchoes") }}</h3>
 
   <div class="card card-bordered card-compact bg-base-100 shadow mb-2">
     <div class="card-body">
-      <h3 class="card-title">Import from text</h3>
+      <h3 class="card-title">{{ t("settings.importFromText") }}</h3>
       <p>
-        This will import a list of echoes and <strong>add</strong> them to your inventory. It will not replace your inventory. It should be in JSON format, and an array of echo objects.
+        {{ t("settings.importEchoesDescription") }}
       </p>
       <textarea
         v-model="importEchoesAddRawText"
@@ -60,13 +59,13 @@
         <button
           type="button"
           class="btn btn-outline"
-          aria-label="Choose a JSON file to load into the echo import box"
+          :aria-label="t('fork.backup.chooseFileAria')"
           data-test-import-echoes-choose-file
           @click="echoFileInput?.click()">
-          Choose JSON file…
+          {{ t("fork.backup.chooseFile") }}
         </button>
         <button @click="importEchoesAddRaw" class="btn btn-primary" data-test-import-raw-echoes-button>
-          Confirm Import Echoes
+          {{ t("settings.confirmImportEchoes") }}
         </button>
       </div>
     </div>
@@ -74,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 /**
  * On import we apply pending transforms from meta.version, then mark current.
  * See src/utils/settingsBackup.ts for the shared import/export/version logic.
@@ -82,6 +82,8 @@ import { ref } from "vue";
 import { useToast } from "../composables/useToast";
 import { useBackupImport } from "../composables/useBackupImport";
 import { readJsonFile } from "../utils/jsonFile";
+
+const { t } = useUiText();
 
 const { showToast } = useToast();
 const { importBackupText, importEchoesText } = useBackupImport();
@@ -126,13 +128,13 @@ function handleFileUpload(event: Event) {
         const data = e.target?.result;
         fileData.value = typeof data === "string" ? data : null;
       } catch {
-        showToast("Error parsing JSON file", "error");
+        showToast(t("settings.toast.parseError"), "error");
         fileData.value = null;
       }
     };
     reader.readAsText(file);
   } else {
-    showToast("Please upload a valid JSON file.", "error");
+    showToast(t("settings.toast.invalidFile"), "error");
     fileData.value = null;
   }
 }

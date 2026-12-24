@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, runnerImport, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
-import { buildScannerDataFile } from "./src/scanner/scannerData";
 import { buildScannerAssetsFile } from "./src/scanner/scannerAssets";
 import { SCANNER_ASSETS_FILE_NAME, signScannerData, type ScannerDataSigner } from "./src/scanner/scannerSignature";
 import { SIGNING_KEY_ENV, signerFromPrivateKey } from "./scripts/scannerDataKey";
@@ -20,11 +19,22 @@ import { SCANNER_ENABLED } from "./src/utils/forkFeatures";
  * replaces a signed one. Other builds publish it unsigned, and Wavescan ignores those.
  *
  * Tacet Forge: skipped entirely while SCANNER_ENABLED is false, so the build needs no key.
+ * scannerData.ts reads per-character and per-weapon tables with import.meta.glob, which this
+ * config file can't resolve, so it's loaded through Vite's module runner (runnerImport).
  */
+async function loadScannerData() {
+  const { module } = await runnerImport<typeof import("./src/scanner/scannerData")>(
+    path.resolve(__dirname, "src/scanner/scannerData.ts"),
+    { configFile: false, logLevel: "warn", resolve: { alias: { "@": path.resolve(__dirname, "src") } } },
+  );
+  return module;
+}
+
 function scannerDataPlugin(): Plugin {
   const fileName = "scanner-data.json";
   const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-  const render = (signer: ScannerDataSigner | null) => {
+  const render = async (signer: ScannerDataSigner | null) => {
+    const { buildScannerDataFile } = await loadScannerData();
     const assets = JSON.stringify(buildScannerAssetsFile(sha256));
     const data = signScannerData(buildScannerDataFile(sha256), {
       publishedAt: new Date().toISOString(),
@@ -33,22 +43,30 @@ function scannerDataPlugin(): Plugin {
     });
     return { data: JSON.stringify(data), assets };
   };
-  const serve = (body: () => string) => (_req: unknown, res: ServerResponse) => {
-    res.setHeader("Content-Type", "application/json");
-    res.end(body());
+  const serve = (body: () => Promise<string>) => (_req: unknown, res: ServerResponse) => {
+    body().then(
+      (text) => {
+        res.setHeader("Content-Type", "application/json");
+        res.end(text);
+      },
+      (error: unknown) => {
+        res.statusCode = 500;
+        res.end(String(error));
+      },
+    );
   };
   return {
     name: "wutheringtools:scanner-data",
     configureServer(server) {
-      server.middlewares.use(`/${fileName}`, serve(() => render(null).data));
-      server.middlewares.use(`/${SCANNER_ASSETS_FILE_NAME}`, serve(() => render(null).assets));
+      server.middlewares.use(`/${fileName}`, serve(async () => (await render(null)).data));
+      server.middlewares.use(`/${SCANNER_ASSETS_FILE_NAME}`, serve(async () => (await render(null)).assets));
     },
-    generateBundle() {
+    async generateBundle() {
       const key = process.env[SIGNING_KEY_ENV];
       if (!key && process.env.VERCEL_ENV === "production") {
         this.error(`${SIGNING_KEY_ENV} is not set: production must publish a signed scanner-data.json (ADR 0041)`);
       }
-      const { data, assets } = render(key ? signerFromPrivateKey(key) : null);
+      const { data, assets } = await render(key ? signerFromPrivateKey(key) : null);
       this.emitFile({ type: "asset", fileName, source: data });
       this.emitFile({ type: "asset", fileName: SCANNER_ASSETS_FILE_NAME, source: assets });
     },
@@ -57,7 +75,16 @@ function scannerDataPlugin(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Tacet Forge: no Wavescan data while SCANNER_ENABLED is false, and none of
+  // upstream's private build-assistant/auth plugins (no server in the fork).
   plugins: [vue(), ...(SCANNER_ENABLED ? [scannerDataPlugin()] : [])],
+  // vue-i18n (#784): Composition API only, no <i18n-t> components or devtools,
+  // so its legacy API is left out of the bundle.
+  define: {
+    __VUE_I18N_FULL_INSTALL__: false,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

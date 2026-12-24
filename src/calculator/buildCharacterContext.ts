@@ -1,7 +1,8 @@
 import { getCharByName } from "../characters/characters";
+import { resolveEnemyVulnerability } from "../enemies";
 import { isStatBonusBuff } from "../characters/statBonusBuffs";
 import { getWeaponByName } from "../weapons/weapons";
-import { computeWeaponPassiveStats } from "../weapons/weaponPassives";
+import { computeWeaponPassiveStats, passivesForWielder } from "../weapons/weaponPassives";
 import { getCombinedEchoStats } from "../echoes/stats";
 import { resolveSetBonusStats } from "../echoes/echoSetPassives";
 import { combineEchoStats } from "../echoes/mainEcho";
@@ -13,7 +14,12 @@ import {
 } from "../echoes/mainEchoBuffs";
 import { applyMainEchoBuffEffects } from "../echoes/applyMainEchoBuffEffects";
 import { mainEchoesData } from "../echoes/index";
-import { setBonusEffectsOnePiece, setBonusEffectsOne, setBonusEffectsTwo } from "../echoes/sets";
+import {
+  getEchoSetKeyFromBonusLabel,
+  setBonusEffectsOnePiece,
+  setBonusEffectsOne,
+  setBonusEffectsTwo,
+} from "../echoes/sets";
 import {
   resolveTeamBuffInstance,
   aggregateTeamBuffStats,
@@ -21,6 +27,7 @@ import {
   type TeamBuffInstanceResult,
 } from "../buffs/teamBuffs";
 import { buffsByCharacter, allEchoBuffs, allWeaponTeamBuffs } from "../buffs/index";
+import { resolveEnemyBaseDef } from "../enemies/defenseLevel";
 import { resolveActiveStance } from "./stances";
 import { calculateAllStats } from "./stats";
 import { getCalculationContext } from "./attacks";
@@ -32,6 +39,10 @@ export interface TeamEnemyConfig {
   enemyLevel: number;
   enemyResist: number;
   enemyType: string;
+  /** Base DEF before level scaling (#791). Missing in older saves: 800. */
+  enemyBaseDef?: number;
+  /** The picked enemy, if any: its damage-taken bonus is looked up from it (#827). */
+  enemyBrowserKey?: string | null;
   // Optional per-attribute resistance (fractions, keyed by element name, e.g.
   // `{ Fusion: 0.4, Spectro: 0.1 }`) for teams whose members don't share one
   // element (issue #530). When a character's element has an entry here, it
@@ -57,6 +68,8 @@ export function resolveTeamEnemyConfig(characterData: Record<string, any> | unde
     enemyLevel: data.enemyLevel ?? 90,
     enemyResist: data.enemyResist ?? 0.1,
     enemyType: data.enemyType ?? "Calamity",
+    enemyBaseDef: resolveEnemyBaseDef(data.enemyBaseDef),
+    enemyBrowserKey: data.enemyBrowserKey ?? null,
     spectroFrazzleStacks: data.spectroFrazzleStacks ?? 0,
     aeroErosionStacks: data.aeroErosionStacks ?? 0,
     havocBaneStacks: data.havocBaneStacks ?? 0,
@@ -160,8 +173,16 @@ export function resolveCharacterEchoes(
   return resolved;
 }
 
-function namePassivesWithSet(setBonusDef: { name?: string; passives?: any[] } | null | undefined): any[] {
-  return (setBonusDef?.passives ?? []).map((passive) => ({ ...passive, name: setBonusDef?.name }));
+function namePassivesWithSet(
+  setBonusDef: { name?: string; passives?: any[] } | null | undefined,
+  setBonusLabel?: string | null,
+): any[] {
+  const setKey = setBonusLabel ? getEchoSetKeyFromBonusLabel(setBonusLabel) : null;
+  return (setBonusDef?.passives ?? []).map((passive) => ({
+    ...passive,
+    name: setBonusDef?.name,
+    ...(setKey ? { setKey } : {}),
+  }));
 }
 
 export interface BuildCharacterContextOptions {
@@ -254,9 +275,10 @@ export async function buildCharacterCalculationContext(
       // weapon's single passiveName (e.g. "Wallbreaker") applies to all of
       // them, so attach it for UIs (like Team Rotations' advanced buff
       // editor) that need a title alongside each passive's description.
-      weaponPassiveDefs = ((chosenWeapon.info?.passiveData ?? []) as any[]).map((passive) => ({
+      weaponPassiveDefs = passivesForWielder((chosenWeapon.info?.passiveData ?? []) as any[], characterId).map((passive) => ({
         ...passive,
         name: chosenWeapon.info?.passiveName,
+        weaponKey,
       }));
       const weaponLevel =
         characterData.weapons?.[weaponKey]?.weaponLevel ?? chosenWeapon.info?.maxLevel ?? "90";
@@ -265,7 +287,7 @@ export async function buildCharacterCalculationContext(
       weaponAttack = weaponStats.attack ?? 0;
       weaponModifier = weaponStats.modifier ?? null;
       weaponModifierValue = weaponStats.modifierValue ?? 0;
-      const passiveDataForCalc = ((chosenWeapon.info?.passiveData ?? []) as any[]).filter(
+      const passiveDataForCalc = passivesForWielder((chosenWeapon.info?.passiveData ?? []) as any[], characterId).filter(
         (passive) => !alwaysEnabledOnly || Boolean(passive.alwaysEnabled),
       );
       let effectivePassiveDefs = passiveDataForCalc;
@@ -365,10 +387,26 @@ export async function buildCharacterCalculationContext(
     ? ((buffsByCharacter as Record<string, TeamBuffDef[]>)[teamBuffsConfig.selectedCharacter2] ?? [])
     : [];
   const teamBuffDefs: TeamBuffDef[] = [
-    ...char1Buffs.map((def) => ({ ...def, hasRefinements: false })),
-    ...char2Buffs.map((def) => ({ ...def, hasRefinements: false })),
-    ...(allEchoBuffs as TeamBuffDef[]).map((def) => ({ ...def, hasRefinements: false })),
-    ...(allWeaponTeamBuffs as TeamBuffDef[]).map((def) => ({ ...def, hasRefinements: true })),
+    ...char1Buffs.map((def) => ({
+      ...def,
+      hasRefinements: false,
+      textSource: { kind: "character" as const, characterKey: teamBuffsConfig.selectedCharacter1 as string },
+    })),
+    ...char2Buffs.map((def) => ({
+      ...def,
+      hasRefinements: false,
+      textSource: { kind: "character" as const, characterKey: teamBuffsConfig.selectedCharacter2 as string },
+    })),
+    ...(allEchoBuffs as TeamBuffDef[]).map((def) => ({
+      ...def,
+      hasRefinements: false,
+      textSource: { kind: "echo" as const },
+    })),
+    ...(allWeaponTeamBuffs as TeamBuffDef[]).map((def) => ({
+      ...def,
+      hasRefinements: true,
+      textSource: { kind: "weapon" as const },
+    })),
   ];
   const resolvedTeamBuffs: TeamBuffInstanceResult[] = teamBuffDefs.map((def) =>
     resolveTeamBuffInstance(def, teamBuffsBuffsConfig[def.key], characterId, {}, teamBuffsBuffsConfig),
@@ -503,6 +541,8 @@ export async function buildCharacterCalculationContext(
     characterId,
     enemyConfig.enemyType,
     enemyConfig.strainStacks ?? 0,
+    resolveEnemyBaseDef(enemyConfig.enemyBaseDef),
+    resolveEnemyVulnerability(enemyConfig.enemyBrowserKey),
   );
 
   return {
@@ -532,9 +572,9 @@ export async function buildCharacterCalculationContext(
       // the parent set's name (e.g. "Freezing Frost") applies to all of
       // them, so attach it for UIs that need a title alongside the
       // description (same reasoning as weaponPassives above).
-      echoSetPassivesOnePiece: namePassivesWithSet(setBonusOnePieceDef),
-      echoSetPassivesOne: namePassivesWithSet(setBonusOneDef),
-      echoSetPassivesTwo: namePassivesWithSet(setBonusTwoDef),
+      echoSetPassivesOnePiece: namePassivesWithSet(setBonusOnePieceDef, echoSetBonus.setBonusOnePiece),
+      echoSetPassivesOne: namePassivesWithSet(setBonusOneDef, echoSetBonus.setBonusOne),
+      echoSetPassivesTwo: namePassivesWithSet(setBonusTwoDef, echoSetBonus.setBonusTwo),
       mainEchoDef,
       teamBuffs: teamBuffDefs,
     },

@@ -46,11 +46,7 @@
         class="badge badge-xs"
         :class="syncState === 'synced' ? 'badge-ghost' : 'badge-warning'"
         :data-test-rotation-action-sync-status="action.id"
-        v-tooltip="
-          syncState === 'synced'
-            ? 'This action follows the character\'s current buff settings automatically'
-            : 'This action has its own buff overrides — changing the character\'s buffs won\'t affect the fields you\'ve customized here (everything else still follows the character)'
-        ">
+        v-tooltip="syncState === 'synced' ? t('rotations.action.syncedTitle') : t('rotations.action.customTitle')">
         {{ badgeText }}
       </span>
       <button
@@ -59,13 +55,13 @@
         class="btn btn-xs"
         :data-test-rotation-action-configure-buffs="action.id"
         @click.stop="showAdvancedBuffs = !showAdvancedBuffs">
-        {{ showAdvancedBuffs ? "Hide" : "Configure" }} Buffs
+        {{ showAdvancedBuffs ? t("rotations.action.hideBuffs") : t("rotations.action.configureBuffs") }}
       </button>
       <span
         v-if="enemyOverrideCount > 0"
         class="badge badge-xs badge-warning"
         :data-test-rotation-action-enemy-sync-status="action.id">
-        {{ enemyOverrideCount }} stack{{ enemyOverrideCount === 1 ? "" : "s" }} overridden
+        {{ t("rotations.action.overridden", { n: enemyOverrideCount }, enemyOverrideCount) }}
       </span>
       <button
         v-if="!isLiveResultBarEnabled"
@@ -74,7 +70,7 @@
         :data-test-rotation-action-configure-enemy="action.id"
         @click.stop="showEnemySettings = !showEnemySettings">
         <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/enemy.png" class="size-3" alt="" />
-        {{ showEnemySettings ? "Hide" : "Configure" }} Enemy Settings
+        {{ showEnemySettings ? t("rotations.action.hideEnemySettings") : t("rotations.action.configureEnemy") }}
       </button>
     </template>
     <template v-if="showEndEditor || (definitions && (showAdvancedBuffs || showEnemySettings))" #extra-panel>
@@ -92,7 +88,7 @@
             class="btn btn-xs btn-neutral self-start"
             :data-test-rotation-action-copy-previous="action.id"
             @click="copyPreviousSettings">
-            Copy previous action settings
+            {{ t("rotations.action.copyPrevious") }}
           </button>
           <button
             type="button"
@@ -100,20 +96,21 @@
             :disabled="syncState === 'synced'"
             :data-test-rotation-action-resync="action.id"
             @click="resyncWithCharacter">
-            Stay synced with character
+            {{ t("rotations.action.stayInSync") }}
           </button>
           <button
             type="button"
             class="btn btn-xs btn-neutral self-start"
             :disabled="syncState === 'full-custom'"
-            title="Bake every current buff/passive value into this action, fully detaching it from the character"
+            :title="t('rotations.action.detachTitle')"
             :data-test-rotation-action-detach="action.id"
             @click="detachCompletely">
-            Detach completely
+            {{ t("rotations.action.detach") }}
           </button>
         </div>
         <TeamRotationAdvancedBuffs
           :model-value="displayedAdvancedConfig"
+          :character="character"
           :overrides="action.advancedConfig ?? null"
           :buff-defs="definitions?.buffs ?? []"
           :weapon-passive-defs="definitions?.weaponPassives ?? []"
@@ -143,6 +140,16 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
+import {
+  rotationEchoSetPassiveText,
+  rotationMainEchoText,
+  rotationResonanceChainText,
+  rotationSelfBuffText,
+  rotationTeamBuffText,
+  rotationWeaponPassiveText,
+  type RotationBuffLike,
+} from "../i18n/rotationBuffText";
 import { computed, ref } from "vue";
 import { useSettingsStore } from "../stores/settings";
 import { isV3UiEnabled } from "../utils/uiVersion";
@@ -173,6 +180,8 @@ import {
   type EnemyStacksOverride,
 } from "../calculator/rotationEnemyStacksOverride";
 import { resolveTeamEnemyConfig, type CharacterCalculationContext } from "../calculator/buildCharacterContext";
+
+const { t } = useUiText();
 
 /** Rotation Flow (Labs) — a display-only chip for a currently-enabled
  * advancedConfig entry, resolved here (this wrapper owns advancedConfig) so
@@ -292,9 +301,9 @@ const displayedAdvancedConfig = computed(() =>
 const syncState = computed(() => getAdvancedConfigSyncState(props.action.advancedConfig, props.definitions ?? null));
 const isCustomized = computed(() => syncState.value !== "synced");
 const badgeText = computed(() => {
-  if (syncState.value === "synced") return "Synced with character";
-  if (syncState.value === "full-custom") return "Fully customized";
-  return `Partially synced (${countOverriddenAdvancedConfigFields(props.action.advancedConfig)} overrides)`;
+  if (syncState.value === "synced") return t("rotations.action.synced");
+  if (syncState.value === "full-custom") return t("rotations.action.fullCustom");
+  return t("rotations.action.partial", { n: countOverriddenAdvancedConfigFields(props.action.advancedConfig) });
 });
 
 // Rotation Flow (Labs) — resolves the currently-enabled advancedConfig
@@ -305,17 +314,21 @@ const badgeText = computed(() => {
 function collectCategoryChips(
   category: Exclude<AdvancedConfigCategory, "mainEchoBuff">,
   overrides: Record<string, { isEnabled?: boolean }> | undefined,
-  defs: Array<{ key: string; name?: string }> | undefined,
+  defs: RotationBuffLike[] | undefined,
+  resolveTitle: (def: RotationBuffLike) => string,
 ): AdvancedBuffChip[] {
   if (!overrides) return [];
   const defsByKey = new Map((defs ?? []).map((d) => [d.key, d]));
   return Object.entries(overrides)
     .filter(([, override]) => override?.isEnabled)
-    .map(([key]) => ({
-      category,
-      key,
-      label: defsByKey.get(key)?.name ?? key,
-    }));
+    .map(([key]) => {
+      const def = defsByKey.get(key);
+      return {
+        category,
+        key,
+        label: def ? resolveTitle(def) : key,
+      };
+    });
 }
 
 const advancedBuffChips = computed<AdvancedBuffChip[]>(() => {
@@ -326,17 +339,29 @@ const advancedBuffChips = computed<AdvancedBuffChip[]>(() => {
   if (!props.definitions || !isCustomized.value) return [];
   const config = displayedAdvancedConfig.value;
   const chips: AdvancedBuffChip[] = [
-    ...collectCategoryChips("buffs", config.buffs, props.definitions.buffs),
-    ...collectCategoryChips("weaponPassives", config.weaponPassives, props.definitions.weaponPassives),
-    ...collectCategoryChips("echoSetPassives", config.echoSetPassives, echoSetPassiveDefs.value),
-    ...collectCategoryChips("teamBuffs", config.teamBuffs, props.definitions.teamBuffs),
-    ...collectCategoryChips("resonanceChains", config.resonanceChains, props.definitions.resonanceChains),
+    ...collectCategoryChips("buffs", config.buffs, props.definitions.buffs, (def) =>
+      rotationSelfBuffText(props.character, def).title,
+    ),
+    ...collectCategoryChips("weaponPassives", config.weaponPassives, props.definitions.weaponPassives, (def) =>
+      rotationWeaponPassiveText(def).title,
+    ),
+    ...collectCategoryChips("echoSetPassives", config.echoSetPassives, echoSetPassiveDefs.value, (def) =>
+      rotationEchoSetPassiveText(def).title,
+    ),
+    ...collectCategoryChips("teamBuffs", config.teamBuffs, props.definitions.teamBuffs, (def) =>
+      rotationTeamBuffText(def).title,
+    ),
+    ...collectCategoryChips("resonanceChains", config.resonanceChains, props.definitions.resonanceChains, (def) =>
+      rotationResonanceChainText(props.character, def).title,
+    ),
   ];
   if (config.mainEchoBuff?.isEnabled) {
     chips.push({
       category: "mainEchoBuff",
       key: "mainEchoBuff",
-      label: props.definitions.mainEchoDef?.name ?? "Main Echo Buff",
+      label: props.definitions.mainEchoDef
+        ? rotationMainEchoText(props.definitions.mainEchoDef, t("rotations.action.mainEchoBuff")).title
+        : t("rotations.action.mainEchoBuff"),
     });
   }
   return chips;
