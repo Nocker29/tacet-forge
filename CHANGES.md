@@ -212,3 +212,7 @@ This file lists the changes made in the fork, as required by GPL-3.0 §5(a).
 - Weapon search results equip their weapon through the new countdown too.
 - Echo imports accept accented keys in either Unicode form ("Jué" written as e + combining accent
   is stored as the app's "Jué" and counts as a duplicate of it).
+- The Guides page no longer links to the Wavescan and in-browser scanner guides, which are off in
+  this fork.
+- Removed upstream's npm publishing workflows from the repository (the fork never publishes
+  upstream's packages), and updated the end-to-end tests to check the fork's own behaviour.

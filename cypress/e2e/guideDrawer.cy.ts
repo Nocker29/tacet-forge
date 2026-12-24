@@ -100,11 +100,13 @@ describe("Empty states", () => {
     cy.get("[data-test-echo-import-save-toggle], dialog[open]").should("exist");
   });
 
-  it("links an empty inventory's Wavescan option to its section", () => {
+  // Tacet Forge: Wavescan and the screen scanner are off (src/utils/forkFeatures.ts).
+  it("offers only the build card in an empty inventory, with no Wavescan or screen scanner", () => {
     visitV3("/inventory");
-    cy.get('[data-test-inventory-empty-way="wavescan"]').click();
-    cy.location("pathname").should("eq", "/scanners");
-    cy.location("hash").should("eq", "#wavescan");
+    cy.get("[data-test-inventory-empty-state]").should("be.visible");
+    cy.get('[data-test-inventory-empty-way="build-card"]').should("exist");
+    cy.get('[data-test-inventory-empty-way="wavescan"]').should("not.exist");
+    cy.get('[data-test-inventory-empty-way="screen-share"]').should("not.exist");
   });
 
   it("shows how to start when a character has no rotations", () => {

@@ -1,4 +1,5 @@
 import { computed, shallowRef, watch } from "vue";
+import { SCANNER_ENABLED } from "../../utils/forkFeatures";
 import { contentLanguage, type ContentLanguage } from "../contentLanguage";
 import {
   GUIDES,
@@ -12,6 +13,13 @@ import {
 } from "../../content/guides";
 import type { GuideImage } from "../../content/guides/types";
 import { localizeCategory, localizeEntry, localizeGuide, localizeImage, type GuideTranslation } from "./localize";
+
+// Tacet Forge: Wavescan and the in-browser scanner are off (src/utils/forkFeatures.ts),
+// so the hub doesn't link to their guides or sections.
+const SCANNER_GUIDE_LINKS = ["/scanners#wavescan", "/info/guides/scan-echoes"];
+function isAvailableInFork(entry: { to: string }): boolean {
+  return SCANNER_ENABLED || !SCANNER_GUIDE_LINKS.some((link) => entry.to.startsWith(link));
+}
 
 export type { GuideTranslation } from "./localize";
 
@@ -51,7 +59,7 @@ export function useGuideText() {
     return article ? { ...english, title: article.title, summary: article.summary } : english;
   }
 
-  const hubEntries = computed<GuideHubEntry[]>(() => GUIDE_HUB_ENTRIES.map(entry));
+  const hubEntries = computed<GuideHubEntry[]>(() => GUIDE_HUB_ENTRIES.filter(isAvailableInFork).map(entry));
   const startPath = computed(() =>
     GUIDE_START_PATH.map((step) => ({
       ...entry(step),
