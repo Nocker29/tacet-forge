@@ -17,7 +17,9 @@ Here's a quick guide on how to build a new character. High level steps:
 8. Add any team buffs to `./buffs/index.ts`
 9. Make sure to do the resonance chains
 10. If there are new features or buff handling, you'll need to update the app to handle it
-11. Optional: add `suggestedWeapons` and `suggestedTeams` to `basic.ts`. `suggestedTeams` is a list of `{ members: [teammateKey, teammateKey], tags: [...] }`, strongest first, for the Team Buffs tab's Recommended teams card (Labs). Tags must come from `src/characters/teamTags.ts`; `tests/characters/recommendedTeams.test.ts` fails on an unknown teammate or tag. Every teammate named in a team also needs typical buffs in `src/buffs/teamBuffDefaults.ts` (an empty list means "no team buffs on purpose"), which `tests/buffs/teamBuffDefaults.test.ts` checks. The easiest way to fill in both is `npm run cli -- edit team-data`: it reports what's missing and only offers real characters, buffs and tags.
+11. Other languages: `npm run cli -- generate character` also writes the character's names and kit text in every supported language to `src/i18n/content/` (see [src-i18n.md](./src-i18n.md)). After renaming attacks or regenerating by hand, rerun `npm run cli -- backfill text --character <Key>`. Labels you renamed by hand stay English there on purpose.
+    - **Split buffs and sequence parts:** when you split one inherent skill or sequence node into several toggles, make each one's `details` whole paragraphs copied word for word from one game description (the lines between `<br>`), and name it after the paragraph's heading when there is one. Then it's translated automatically. Reworded or partly copied text stays English and shows a "not translated yet" note to players using another language. Check the command's "left in English" list after the buffs are final.
+12. Optional: add `suggestedWeapons` and `suggestedTeams` to `basic.ts`. `suggestedTeams` is a list of `{ members: [teammateKey, teammateKey], tags: [...] }`, strongest first, for the Team Buffs tab's Recommended teams card (Labs). Tags must come from `src/characters/teamTags.ts`; `tests/characters/recommendedTeams.test.ts` fails on an unknown teammate or tag. Every teammate named in a team also needs typical buffs in `src/buffs/teamBuffDefaults.ts` (an empty list means "no team buffs on purpose"), which `tests/buffs/teamBuffDefaults.test.ts` checks. The easiest way to fill in both is `npm run cli -- edit team-data`: it reports what's missing and only offers real characters, buffs and tags.
 
 ## Buff configurations
 
@@ -61,9 +63,30 @@ When you need to add a multiplier to the base talent value (e.g. Changli R5)
 
 Every `talentModifierMultiply` source on the same attack (self buffs, resonance chains, rotation buffs) is **summed** before being applied as `MV * (1 + sum)`. If an effect multiplies on top of the other multiplier bonuses in game instead (e.g. Denia S2: `MV * (1 + 150% * Dark Cores) * 1.4`), use `talentModifierSpecialMultiply` — a separate layer applied after, as `* (1 + value)`. Other examples: Qingxiao S3, Mornye S4.
 
+### DMG Bonus for one skill
+
+When an effect gives DMG Bonus to certain skills only, use `modifier: "DMGBonus"` with `modifySpecificTalents`. It works the same in `buffs.ts` and `resonanceChains.ts`, and is added to the attack's other DMG Bonuses (e.g. Anna's Forte Circuit and S6, both 2% per stack on Voracity: Eclipse). Older entries leave `modifier` out, which does the same.
+
 ### Attacks unlocked by a chain or buff
 
 An attack that only exists once a resonance chain (or self buff) is active gets `requiresResonanceChain: "<UnlockKey>"`, and the chain/buff that unlocks it **must** carry an `EnableAttack` modifier listing that same key — e.g. Jianxin S6 (`SequenceNode6TruthfromWithin`) has `{ modifier: "EnableAttack", modifierValue: ["SequenceNode6TruthfromWithinSpecialChiCounter"] }`. The unlock key doesn't have to match the chain's own key, and one chain can unlock several attacks (Aalto S3). Without the `EnableAttack` modifier the attack never unlocks — in the damage panel or in rotations. See `src/calculator/enabledAttacks.ts`.
+
+### Elemental Tune Break responses
+
+Tune Rupture / Tune Concord Responses (and Hack Responses) deal elemental damage through the Tune Break formula: they take resistance and resistance shred, and their multiplier levels with a skill tree. Give the attack `type: "TuneBreak"` and `elementalTuneBreak: true`. It levels with the Forte Circuit by default; if it sits in another tree, name it in `talentRef` (`"basic"`, `"skill"`, `"liberation"` or `"intro"`). Lucielle's responses are under her Intro Skill:
+
+```
+    {
+      key: "TuneRuptureResponseChamberedRoundDMG",
+      label: "Tune Rupture Response - Chambered Round DMG",
+      talents: { "1": "150.00%", ..., "10": "298.22%" },
+      type: "TuneBreak",
+      elementalTuneBreak: true,
+      talentRef: "intro",
+    },
+```
+
+Older kits are listed by key in `calculateAttackDamage` (`src/calculator/attacks.ts`) instead.
 
 ### Base talent multiplier additional
 

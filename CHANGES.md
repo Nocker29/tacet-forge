@@ -197,3 +197,18 @@ This file lists the changes made in the fork, as required by GPL-3.0 §5(a).
   the weapon passive settings the search used. Weapon passives count as your settings (or all at max
   for a weapon you haven't set up), all at max, or off. The agent CLI has `optimize --weapons` and
   `apply --weapon`.
+
+## 2026-12-24
+
+- **Merged Wuthering Tools up to `4a6884d4`** (70 commits): Version 4.0 with **Anna**, the weapons
+  **Nightmare's Desire** and **Old Fang**, the echo sets **Vow for Tomorrow** and **Thorns of Ambition**
+  and 23 new echoes (Ceto, Polemos, Reminiscence: Satoris, Ibar V2, Iron Roar, Wreck Shark…); enemy
+  Defense Levels; the app in other languages (language button in the menu); saved teams per
+  character, reordering teammates; a 3-second Cancel before equipping an optimizer result; shared
+  enemy settings on the Teams page; main echo values matching the game at every rank; many fixes.
+- Kept out of the fork: upstream's invite-only Discord sign-in and AI build assistant (they need
+  upstream's server), its analytics proxy and its Discord links (texts now point to this fork's
+  GitHub issues). The fork's own text is part of the language system (English in every language).
+- Weapon search results equip their weapon through the new countdown too.
+- Echo imports accept accented keys in either Unicode form ("Jué" written as e + combining accent
+  is stored as the app's "Jué" and counts as a duplicate of it).

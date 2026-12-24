@@ -1,66 +1,59 @@
 <template>
   <div class="flex flex-col gap-4" v-if="!isLoading">
-    <dialog :id="modalIdPicker" class="modal">
-      <form method="dialog" class="modal-backdrop" @click="closeEchoChooser">
-        <button>close</button>
-      </form>
-      <div class="modal-box max-w-5xl">
-        <form method="dialog" @click="closeEchoChooser">
-          <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">
-            ✕
-          </button>
-        </form>
-        <div class="py-4">
-          <div
-            class="flex align-center gap-1 mb-6 items-center flex-wrap"
-            :class="{ 'echo-filters__sets--active': echoSetFilter !== null }">
-            <span class="mr-2">Filter</span>
-            <button
-              v-for="echoSet in echoSets"
-              :key="echoSet"
-              @click="toggleEchoSetFilter(echoSet)"
-              class="rounded p-[.3rem]"
-              :class="{ 'btn-active': isEchoSetFilterActive(echoSet) }">
-              <img :src="getEchoSetImage(echoSet)" class="size-7" :class="echoSet" />
-            </button>
-            <button @click="resetFilters" class="btn btn-sm btn-ghost">Clear</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <template v-if="!allEchoesListFiltered.length">
-            <div class="py-12 text-center w-full col-span-2">No echoes found</div>
-          </template>
-          <template v-else>
-            <div
-              v-for="echoesToChoose in allEchoesListFiltered"
-              :key="echoesToChoose.key"
-              class="card card-bordered card-compact bg-base-100 shadow mb-2 cursor-pointer">
-              <div class="card-body items-center">
-                <div
-                  class="rounded-full border border-solid neutral-content size-20 mb-2 bg-cover cursor-pointer mx-auto lg:m-0"
-                  :style="{ backgroundImage: `url(${echoesToChoose.image})` }"></div>
-                <h2 class="card-title text-center text-lg">{{ echoesToChoose.name }}</h2>
-                <h3 class="text-sm">{{ echoesToChoose.class }}</h3>
-                <div class="flex gap-3 justify-center sm:justify-start flex-wrap">
-                  <div
-                    v-for="echoSetItem in echoesToChoose.sets"
-                    :key="echoSetItem"
-                    class="size-8 rounded-full cursor-pointer">
-                    <img :src="getEchoSetIcon(echoSetItem)" :class="echoSetItem" />
-                  </div>
-                </div>
-                <button
-                  @click="chooseMainEcho(echoesToChoose.key)"
-                  class="btn btn-sm btn-primary"
-                  :data-test-optimizer-workspace-pick-echo="echoesToChoose.key">
-                  Use echo
-                </button>
-              </div>
-            </div>
-          </template>
-        </div>
+    <AppModal
+      ref="pickerRef"
+      :title="t('echoes.chooseEcho')"
+      box-class="max-w-5xl"
+      :lazy="false"
+      @close="resetFilters">
+      <div
+        class="flex align-center gap-1 mb-6 items-center flex-wrap"
+        :class="{ 'echo-filters__sets--active': echoSetFilter !== null }">
+        <span class="mr-2">{{ t("echoes.classic.filter") }}</span>
+        <button
+          v-for="echoSet in echoSets"
+          :key="echoSet"
+          @click="toggleEchoSetFilter(echoSet)"
+          class="rounded p-[.3rem]"
+          :class="{ 'btn-active': isEchoSetFilterActive(echoSet) }">
+          <img :src="getEchoSetImage(echoSet)" class="size-7" :class="echoSet" />
+        </button>
+        <button @click="resetFilters" class="btn btn-sm btn-ghost">{{ t("common.clear") }}</button>
       </div>
-    </dialog>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <template v-if="!allEchoesListFiltered.length">
+          <div class="py-12 text-center w-full col-span-2">{{ t("echoes.noEchoes") }}</div>
+        </template>
+        <template v-else>
+          <div
+            v-for="echoesToChoose in allEchoesListFiltered"
+            :key="echoesToChoose.key"
+            class="card card-bordered card-compact bg-base-100 shadow mb-2 cursor-pointer">
+            <div class="card-body items-center">
+              <div
+                class="rounded-full border border-solid neutral-content size-20 mb-2 bg-cover cursor-pointer mx-auto lg:m-0"
+                :style="{ backgroundImage: `url(${echoesToChoose.image})` }"></div>
+              <h2 class="card-title text-center text-lg">{{ echoDisplayName(echoesToChoose.key, echoesToChoose.name) }}</h2>
+              <h3 class="text-sm">{{ echoClassText(echoesToChoose.class) }}</h3>
+              <div class="flex gap-3 justify-center sm:justify-start flex-wrap">
+                <div
+                  v-for="echoSetItem in echoesToChoose.sets"
+                  :key="echoSetItem"
+                  class="size-8 rounded-full cursor-pointer">
+                  <img :src="getEchoSetIcon(echoSetItem)" :class="echoSetItem" />
+                </div>
+              </div>
+              <button
+                @click="chooseMainEcho(echoesToChoose.key)"
+                class="btn btn-sm btn-primary"
+                :data-test-optimizer-workspace-pick-echo="echoesToChoose.key">
+                {{ t("echoes.useEcho") }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </AppModal>
 
     <div class="run-bar-sticky">
       <OptimizerWorkspaceRunBar
@@ -80,10 +73,10 @@
       <div class="bg-base-200 rounded-xl p-4 flex flex-col gap-3">
         <div ref="setsSection" class="scroll-mt-20">
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
-            Eligible echo sets
+            {{ t("optimizer.setup.sets") }}
           </div>
           <p class="text-xs opacity-60 mt-1">
-            Only echoes from these sets are considered.
+            {{ t("optimizer.setup.setsHint") }}
           </p>
         </div>
         <OptimizerSetFilterControls
@@ -100,10 +93,10 @@
 
         <div ref="mainEchoSection" class="scroll-mt-20">
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
-            Main echo &middot; slot 1
+            {{ t("optimizer.setup.mainEcho") }}
           </div>
           <p class="text-xs opacity-60 mt-1">
-            Every loadout is built around one of these in slot one.
+            {{ t("optimizer.setup.mainEchoHint") }}
           </p>
         </div>
         <div class="flex gap-2 flex-wrap">
@@ -125,7 +118,7 @@
                   <path
                     d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4" />
                 </svg>
-                <span class="text-center text-sm">Add echo</span>
+                <span class="text-center text-sm">{{ t("optimizer.setup.addEcho") }}</span>
               </div>
             </div>
           </div>
@@ -137,10 +130,10 @@
               <div
                 class="rounded-full border border-solid neutral-content size-12 mb-2 bg-cover cursor-pointer"
                 :style="{ backgroundImage: `url(${echo.image})` }"></div>
-              <div class="text-center text-sm grow">{{ echo.name }}</div>
+              <div class="text-center text-sm grow">{{ echoDisplayName(echo.key, echo.name) }}</div>
               <div class="card-actions">
                 <button class="btn btn-xs btn-outline mt-1" @click="removeMainEcho(echo.key)">
-                  Remove
+                  {{ t("optimizer.setup.remove") }}
                 </button>
               </div>
             </div>
@@ -152,10 +145,10 @@
       <div ref="targetSection" class="bg-base-200 rounded-xl p-4 flex flex-col gap-3 scroll-mt-20">
         <div>
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
-            Optimize for
+            {{ t("optimizer.setup.target") }}
           </div>
           <p class="text-xs opacity-60 mt-1">
-            A single attack, a full rotation, or a raw stat.
+            {{ t("optimizer.setup.targetHint") }}
           </p>
         </div>
         <OptimizerWorkspaceTarget
@@ -175,10 +168,10 @@
 
         <div>
           <div class="text-xs font-bold uppercase tracking-wider opacity-50">
-            Minimum stats &middot; optional
+            {{ t("optimizer.setup.minStats") }}
           </div>
           <p class="text-xs opacity-60 mt-1">
-            Every loadout must meet or exceed all of these.
+            {{ t("optimizer.setup.minStatsHint") }}
           </p>
         </div>
         <CalculatorOptimizerMinStats
@@ -192,7 +185,7 @@
 
         <div ref="protectionSection" class="scroll-mt-20">
           <div class="text-xs font-bold uppercase tracking-wider opacity-50 mb-2">
-            Advanced settings
+            {{ t("optimizer.setup.advanced") }}
           </div>
           <CalculatorOptimizerSettings
             :character="character"
@@ -227,12 +220,12 @@
             aria-hidden="true">
             <path d="M6 3.5 10.5 8 6 12.5 5 11.5 8.5 8 5 4.5z" />
           </svg>
-          <span class="font-semibold">Echo buffs</span>
+          <span class="font-semibold">{{ t("optimizer.setup.echoBuffs") }}</span>
           <span
             v-if="buffsNotSetCount"
             class="badge badge-warning badge-sm"
             data-test-optimizer-workspace-buffs-not-set>
-            {{ buffsNotSetCount }} not set
+            {{ t("optimizer.setup.notSet", { n: buffsNotSetCount }, buffsNotSetCount) }}
           </span>
         </button>
         <div v-if="hasOptionalBuffs" class="flex flex-wrap gap-2">
@@ -241,14 +234,14 @@
             class="btn btn-sm"
             data-test-optimizer-workspace-buffs-enable-all
             @click="enableAllBuffs">
-            Enable All
+            {{ t("common.enableAllTitle") }}
           </button>
           <button
             type="button"
             class="btn btn-sm"
             data-test-optimizer-workspace-buffs-max-all
             @click="maxAllBuffs">
-            Max All
+            {{ t("common.maxAllTitle") }}
           </button>
         </div>
       </div>
@@ -275,7 +268,7 @@
             :key="echo.key"
             :character="character"
             :echo-key="echo.key"
-            :name="echo.name"
+            :name="echoDisplayName(echo.key, echo.name)"
             :echo-class="echo.class"
             :image="echo.image"
             :sets="echo.sets"
@@ -296,6 +289,9 @@
 </template>
 
 <script setup lang="ts">
+import { echoClassText } from "../../i18n/ui/labels";
+import { useUiText } from "../../i18n/ui";
+import { echoDisplayName } from "../../i18n/displayNames";
 import { computed, nextTick, onMounted, reactive, ref, toRef } from "vue";
 import { echoSetLabelMap, getEchoSetIconByType } from "../../echoes/stats";
 import {
@@ -311,6 +307,7 @@ import CalculatorOptimizerEchoSet from "../CalculatorOptimizerEchoSet.vue";
 import CalculatorOptimizerMainEcho from "../CalculatorOptimizerMainEcho.vue";
 import OptimizerWorkspaceWeapons from "./OptimizerWorkspaceWeapons.vue";
 import CalculatorOptimizerSettings from "../CalculatorOptimizerSettings.vue";
+import AppModal from "../AppModal.vue";
 import OptimizerWorkspaceEchoSets from "./OptimizerWorkspaceEchoSets.vue";
 import OptimizerSetFilterControls from "../OptimizerSetFilterControls.vue";
 import OptimizerWorkspaceTarget from "./OptimizerWorkspaceTarget.vue";
@@ -324,6 +321,8 @@ import {
   type OptimizerLoadoutFormat,
 } from "../../calculator/optimizer";
 import { filterEchoesBySets, summarizeProtection } from "../../echoes/optimizerProtection";
+
+const { t } = useUiText();
 
 defineOptions({ name: "OptimizerWorkspaceSetup" });
 
@@ -345,7 +344,7 @@ const emit = defineEmits<{
 
 const characterStore = useCharacterStore();
 
-const modalIdPicker = "optimizerWorkspaceEchoPicker";
+const pickerRef = ref<InstanceType<typeof AppModal> | null>(null);
 const echoSetFilter = ref<string | null>(null);
 const setFilters = ref<string[]>([]);
 const mainEchoes = ref<string[]>([]);
@@ -559,14 +558,12 @@ function getEchoSetIcon(type: string) {
 }
 
 function openEchoChooser() {
-  const modalEl = document.getElementById(modalIdPicker);
-  (modalEl as HTMLDialogElement | null)?.showModal();
+  pickerRef.value?.triggerOpenModal();
 }
 
 function closeEchoChooser() {
   echoSetFilter.value = null;
-  const modalEl = document.getElementById(modalIdPicker);
-  (modalEl as HTMLDialogElement | null)?.close();
+  pickerRef.value?.triggerCloseModal();
 }
 
 function toggleEchoSetFilter(echoSet: string) {

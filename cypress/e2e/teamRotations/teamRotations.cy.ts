@@ -200,6 +200,35 @@ describe("Team Rotations", () => {
     cy.get("[data-test-team-rotations-item]").should("not.exist");
   });
 
+  it("moves a character to another slot, keeping their actions with them (#760)", () => {
+    cy.get("[data-test-nav-team-rotations]").click();
+    cy.get("[data-test-team-rotations-new]").click();
+    cy.selectTeamRotationSlotCharacter(0, "Carlotta");
+    cy.selectTeamRotationSlotCharacter(1, "Chixia");
+
+    // One action for Carlotta (slot 0).
+    cy.get("[data-test-team-rotation-add-action]").click();
+    cy.get('[data-test-rotation-action-by-attack-key="none"]').first().click();
+    cy.richSelect('[data-test-rotation-action-skill-input="none"]', "BasicAttackStage1DMG");
+
+    cy.get('[data-test-team-rotation-slot-move-left="0"]').should("be.disabled");
+    cy.get('[data-test-team-rotation-slot-move-right="0"]').click();
+
+    cy.get('[data-test-team-rotation-slot="0"]').should("contain.text", "Chixia");
+    cy.get('[data-test-team-rotation-slot="1"]').should("contain.text", "Carlotta");
+    // The action is still Carlotta's: now slot 1.
+    cy.get("[data-test-team-rotation-action]")
+      .should("have.length", 1)
+      .find('[data-test-team-rotation-action-slot-choice="1"]')
+      .should("have.class", "border-primary");
+
+    // Into the empty third slot and back.
+    cy.get('[data-test-team-rotation-slot-move-right="1"]').click();
+    cy.get('[data-test-team-rotation-slot="2"]').should("contain.text", "Carlotta");
+    cy.get('[data-test-team-rotation-slot="1"]').should("contain.text", "Click to choose a character");
+    cy.get("[data-test-team-rotation-action]").should("have.length", 1);
+  });
+
   it("applies per-attribute enemy resistance to each teammate by their own attribute (#530)", () => {
     // Carlotta is Glacio, Chixia is Fusion
     configureCharacterWithWeapon("Carlotta");
@@ -912,7 +941,7 @@ describe("Team Rotations export/import", () => {
     );
     // Two AppFilterPanel instances are mounted at once here — the page's own
     // and the modal's — so scope to the modal to avoid an ambiguous match.
-    cy.get(".app-chooser-modal__box [data-test-filter-panel-clear]").click();
+    cy.get(".app-modal__box [data-test-filter-panel-clear]").click();
 
     // The element filter matches any character in the team, not just the carry.
     cy.get('[data-test-team-rotations-presets-element-filter="Havoc"]').click();
@@ -922,7 +951,7 @@ describe("Team Rotations export/import", () => {
     cy.get('[data-test-team-rotations-preset="WuWaBuilds Aemeath S0R1 Hypercarry"]').should(
       "not.exist",
     );
-    cy.get(".app-chooser-modal__box [data-test-filter-panel-clear]").click();
+    cy.get(".app-modal__box [data-test-filter-panel-clear]").click();
     cy.get("[data-test-team-rotations-presets-search]").should("have.value", "");
 
     // Favoriting a preset (the shared heart button) works independently of filtering.
@@ -940,7 +969,7 @@ describe("Team Rotations export/import", () => {
     cy.get('[data-test-team-rotations-preset="WuWaBuilds Camellya S0R1 Hypercarry"]').should(
       "not.exist",
     );
-    cy.get(".app-chooser-modal__box [data-test-filter-panel-clear]").click();
+    cy.get(".app-modal__box [data-test-filter-panel-clear]").click();
     cy.get("[data-test-team-rotations-presets-favorites-filter]").should(
       "not.have.class",
       "btn-active",

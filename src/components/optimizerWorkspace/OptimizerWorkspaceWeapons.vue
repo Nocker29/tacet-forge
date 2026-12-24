@@ -63,10 +63,10 @@
       </p>
     </template>
 
-    <AppChooserModal
+    <AppModal
       ref="modalRef"
       :title="`Weapons to try for ${characterName}`"
-      max-width-class="max-w-3xl"
+      box-class="max-w-3xl"
       close-test-attr="data-test-optimizer-workspace-weapons-modal-close">
       <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
@@ -113,14 +113,14 @@
           </button>
         </li>
       </ul>
-    </AppChooserModal>
+    </AppModal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
-import AppChooserModal from "../AppChooserModal.vue";
+import AppModal from "../AppModal.vue";
 import { useCharacterStore } from "../../stores/character";
 import { useInventoryStore } from "../../stores/inventory";
 import { allCharactersList, getCharacterRosterDisplayName } from "../../characters/characters";
@@ -220,7 +220,7 @@ function hideImage(event: Event) {
   (event.target as HTMLImageElement).style.visibility = "hidden";
 }
 
-const modalRef = ref<InstanceType<typeof AppChooserModal> | null>(null);
+const modalRef = ref<InstanceType<typeof AppModal> | null>(null);
 function openModal() {
   void modalRef.value?.triggerOpenModal();
 }

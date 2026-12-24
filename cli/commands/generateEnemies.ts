@@ -6,13 +6,16 @@ import { fetchMonsterDetail, fetchMonsterList } from "../lib/api.js";
 import {
   buildEnemyEntryBlock,
   buildOverwrittenEnemiesFile,
+  getEnemyTypeFromRarity,
   hasUsableResistData,
   insertEnemyBlocks,
   parseEnemiesFile,
+  parseEnemyVulnerability,
   selectNewEnemies,
 } from "../lib/enemies.js";
 import { createProgressSpinner, withSpinner } from "../lib/progress.js";
 import { printReviewChecklist } from "../lib/reviewNotices.js";
+import { refreshNames, updateTextAfterGenerate } from "./backfillText.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "../..");
@@ -106,6 +109,15 @@ export async function runGenerateEnemies(options: {
     `Fetched ${toGenerate.length} enemy detail${toGenerate.length === 1 ? "" : "s"}`,
   );
 
+  // Damage-taken bonuses (#827) are added for new enemies only; an overwrite keeps
+  // them on the enemies that already had one, so older bosses don't change silently.
+  const keysWithVulnerability = new Set(
+    fileContent
+      .split(/\n  \},\n/)
+      .filter((entry) => /^    vulnerability:/m.test(entry))
+      .map((entry) => entry.match(/^  (\w+): \{/m)?.[1])
+      .filter((key): key is string => Boolean(key)),
+  );
   const notices: string[] = [];
   const blocks: string[] = [];
   toGenerate.forEach(({ monster, key }, index) => {
@@ -116,7 +128,17 @@ export async function runGenerateEnemies(options: {
       );
       return;
     }
-    blocks.push(buildEnemyEntryBlock(monster, key, detail));
+    const { vulnerability, otherLines } = parseEnemyVulnerability(detail.DiscoveredDes);
+    const mayApply = mode === "fill" || keysWithVulnerability.has(key);
+    const typeName = getEnemyTypeFromRarity(monster.Rarity);
+    const applied = mayApply && typeName !== "Standard" ? vulnerability : undefined;
+    if (vulnerability && !applied) {
+      notices.push(`"${monster.Name}" (${key}) takes ${vulnerability.value}% more ${vulnerability.kind} DMG; not applied, check whether it should be`);
+    }
+    for (const line of otherLines) {
+      notices.push(`"${monster.Name}" (${key}) has a damage-taken line the app doesn't apply: ${line}`);
+    }
+    blocks.push(buildEnemyEntryBlock(monster, key, detail, applied));
   });
 
   if (blocks.length === 0) {
@@ -136,5 +158,9 @@ export async function runGenerateEnemies(options: {
   console.log(
     `${mode === "overwrite" ? "Regenerated" : "Added"} ${blocks.length} enem${blocks.length === 1 ? "y" : "ies"}.`,
   );
-  printReviewChecklist(notices);
+  const textNotices = await updateTextAfterGenerate("Updating names in other languages", async () => {
+    await refreshNames(["enemies"]);
+    return [];
+  });
+  printReviewChecklist([...textNotices, ...notices]);
 }

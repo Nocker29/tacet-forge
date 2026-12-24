@@ -1,6 +1,6 @@
 <template>
   <div class="import-export">
-    <h1 class="text-2xl mb-4">Settings</h1>
+    <h1 class="text-2xl mb-4">{{ t("nav.settings") }}</h1>
 
     <!-- Main container switches from vertical to horizontal layout -->
     <div class="tab-group flex flex-col sm:flex-row w-full">
@@ -14,7 +14,7 @@
           :class="getActiveClasses('preferences')"
           @click="setTab('preferences')"
           data-test-settings-preferences>
-          Preferences
+          {{ t("nav.preferences") }}
         </a>
         <a
           href="#"
@@ -22,7 +22,7 @@
           :class="getActiveClasses('export')"
           @click="setTab('export')"
           data-test-settings-export>
-          Export
+          {{ t("settings.export") }}
         </a>
         <a
           href="#"
@@ -30,7 +30,7 @@
           :class="getActiveClasses('import')"
           @click="setTab('import')"
           data-test-settings-import>
-          Import
+          {{ t("settings.import") }}
         </a>
         <a
           v-if="SCANNER_ENABLED"
@@ -39,7 +39,7 @@
           :class="getActiveClasses('wavescan')"
           @click="setTab('wavescan')"
           data-test-settings-wavescan>
-          Wavescan
+          {{ t("nav.wavescan") }}
         </a>
         <a
           href="#"
@@ -47,7 +47,7 @@
           :class="getActiveClasses('advanced')"
           @click="setTab('advanced')"
           data-test-settings-advanced>
-          Advanced
+          {{ t("settings.advanced") }}
         </a>
         <a
           href="#"
@@ -55,7 +55,7 @@
           :class="getActiveClasses('labs')"
           @click="setTab('labs')"
           data-test-settings-labs>
-          Labs
+          {{ t("nav.labs") }}
         </a>
       </div>
 
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { ref } from "vue";
 import { useRoute } from "vue-router";
 import SettingsDelete from "./SettingsDelete.vue";
@@ -82,6 +83,8 @@ import SettingsLabs from "./SettingsLabs.vue";
 import SettingsPreferences from "./SettingsPreferences.vue";
 import SettingsWavescan from "./SettingsWavescan.vue";
 import { SCANNER_ENABLED } from "../utils/forkFeatures";
+
+const { t } = useUiText();
 
 type SettingsTab =
   | "preferences"

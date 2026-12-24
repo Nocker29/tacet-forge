@@ -9,8 +9,8 @@ import {
 } from "../echoes/echoLoadout";
 import { randomString } from "../utils/strings";
 import { extractBuildFields, applyBuildFields, omitBuildMetadata } from "../characters/buildFields";
-import { getCuratedSubstatWeights } from "../characters/substatPriorities";
-import { resolveSubstatWeights, DEFAULT_SUBSTAT_WEIGHTS, ZERO_SUBSTAT_WEIGHTS } from "../echoes/rating";
+import { readSavedTeams, teamBuffsWithTeam, teamFromTeamBuffs } from "../characters/savedTeams";
+import { resolveCharacterSubstatWeights } from "../characters/substatPriorities";
 
 export const useCharacterStore = defineStore("character", {
   state: () => ({
@@ -44,6 +44,20 @@ export const useCharacterStore = defineStore("character", {
         return character?.builds?.find((build) => build.id === character.activeBuildId) ?? null;
       };
     },
+    // Saved teams (issue #756, ADR 0063), shared by every build.
+    getSavedTeams: (state) => {
+      return (characterId) => readSavedTeams(state.characters?.[characterId]?.savedTeams);
+    },
+    // The saved team the active build is using, or null for an unsaved team.
+    getActiveTeam: (state) => {
+      return (characterId) => {
+        const character = state.characters?.[characterId];
+        if (!character?.activeTeamId) {
+          return null;
+        }
+        return readSavedTeams(character.savedTeams).find((team) => team.id === character.activeTeamId) ?? null;
+      };
+    },
     // Effective substat priority weights for a character: curated defaults
     // (if this character has one) layered under the user's own overrides.
     // A curated profile is a deliberate, complete statement of what matters
@@ -51,12 +65,8 @@ export const useCharacterStore = defineStore("character", {
     // not the neutral 1 — an uncurated character has no such basis, so it
     // falls back to the neutral profile instead.
     getCharacterSubstatWeights: (state) => {
-      return (characterId) => {
-        const curated = getCuratedSubstatWeights(characterId);
-        const override = state.characters?.[characterId]?.substatWeights;
-        const baseline = curated ? ZERO_SUBSTAT_WEIGHTS : DEFAULT_SUBSTAT_WEIGHTS;
-        return resolveSubstatWeights(baseline, curated, override);
-      };
+      return (characterId) =>
+        resolveCharacterSubstatWeights(characterId, state.characters?.[characterId]?.substatWeights);
     },
   },
   actions: {
@@ -67,6 +77,93 @@ export const useCharacterStore = defineStore("character", {
       const existingData = this.characters[characterId] ?? {};
       const udpatedData = merge(existingData, data);
       this.characters[characterId] = udpatedData;
+      if (data && "teamBuffs" in data) {
+        this.syncActiveTeam(characterId);
+      }
+    },
+    /**
+     * Copies the live team into the saved team the active build is using, so
+     * changes made anywhere (either UI, any action) land in that team
+     * (ADR 0063). Does nothing for an unsaved team.
+     */
+    syncActiveTeam(characterId) {
+      const character = this.characters[characterId];
+      const activeTeamId = character?.activeTeamId;
+      if (!activeTeamId || !Array.isArray(character.savedTeams)) {
+        return;
+      }
+      const saved = character.savedTeams.find((team) => team?.id === activeTeamId);
+      if (!saved) {
+        return;
+      }
+      saved.team = teamFromTeamBuffs(character.teamBuffs);
+      saved.updatedAt = Date.now();
+    },
+    /** Saves the live team as a new named team and makes it the current one. */
+    saveTeam(characterId, name) {
+      if (!this.characters[characterId]) {
+        this.characters[characterId] = {};
+      }
+      const character = this.characters[characterId];
+      if (!Array.isArray(character.savedTeams)) {
+        character.savedTeams = [];
+      }
+      const now = Date.now();
+      const saved = {
+        id: randomString(12),
+        name: (name ?? "").trim() || "New team",
+        createdAt: now,
+        updatedAt: now,
+        team: teamFromTeamBuffs(character.teamBuffs),
+      };
+      character.savedTeams.push(saved);
+      character.activeTeamId = saved.id;
+      return saved;
+    },
+    /** Replaces the live team with a saved one and makes it current. */
+    applyTeam(characterId, teamId) {
+      const character = this.characters[characterId];
+      const saved = readSavedTeams(character?.savedTeams).find((team) => team.id === teamId);
+      if (!saved) {
+        return false;
+      }
+      character.teamBuffs = teamBuffsWithTeam(character.teamBuffs, saved.team);
+      character.activeTeamId = teamId;
+      return true;
+    },
+    renameTeam(characterId, teamId, name) {
+      const trimmed = (name ?? "").trim();
+      const saved = this.characters[characterId]?.savedTeams?.find((team) => team?.id === teamId);
+      if (!trimmed || !saved) {
+        return;
+      }
+      saved.name = trimmed;
+      saved.updatedAt = Date.now();
+    },
+    /**
+     * Deletes a saved team. The live team stays as it is, now unsaved, and
+     * any other build using the team switches to an unsaved team too.
+     */
+    deleteTeam(characterId, teamId) {
+      const character = this.characters[characterId];
+      if (!Array.isArray(character?.savedTeams)) {
+        return;
+      }
+      character.savedTeams = character.savedTeams.filter((team) => team?.id !== teamId);
+      if (character.activeTeamId === teamId) {
+        character.activeTeamId = null;
+      }
+      for (const build of character.builds ?? []) {
+        if (build.activeTeamId === teamId) {
+          build.activeTeamId = null;
+        }
+      }
+    },
+    /** Keeps the live team but stops syncing it to its saved team. */
+    detachTeam(characterId) {
+      if (this.characters[characterId]?.activeTeamId) {
+        this.characters[characterId].activeTeamId = null;
+      }
     },
     setCharacterBuildStatus(characterId, buildStatus) {
       this.setCharacterData(characterId, {
@@ -92,17 +189,23 @@ export const useCharacterStore = defineStore("character", {
       for (const key of keys) {
         delete buffs[key];
       }
+      this.syncActiveTeam(characterId);
     },
+    // Starts a fresh, unsaved team: a saved team that was current keeps its
+    // teammates and buffs (ADR 0063).
     clearAllTeamBuffs(characterId) {
       if (!this.characters[characterId]) {
         this.characters[characterId] = {};
       }
+      this.detachTeam(characterId);
 
-      this.characters[characterId].teamBuffs = {
+      // Empties the team but keeps the tab's view toggles (they're preferences,
+      // not part of a team). Also how the Team Buffs tab's New team starts (#758).
+      this.characters[characterId].teamBuffs = teamBuffsWithTeam(this.characters[characterId].teamBuffs, {
         selectedCharacter1: null,
         selectedCharacter2: null,
         buffs: {},
-      };
+      });
     },
     getCharacterWeaponData(characterId) {
       return this.characters[characterId] || {};
@@ -325,6 +428,7 @@ export const useCharacterStore = defineStore("character", {
       const nextFields = omitBuildMetadata(targetBuild);
       this.characters[characterId] = applyBuildFields(character, nextFields);
       this.characters[characterId].activeBuildId = targetBuildId;
+      this.refreshBuildTeam(characterId);
 
       const inventoryStore = useInventoryStore();
       const echoIds = Array.from({ length: 5 }, (_, index) => nextFields.echoes?.[index]?.echoId ?? null);
@@ -374,6 +478,24 @@ export const useCharacterStore = defineStore("character", {
         inventoryStore.setOptimizerDonors(donors.filter((donor) => donor !== characterId));
       }
       return true;
+    },
+    /**
+     * After switching builds: brings in the latest version of the build's
+     * saved team (it may have changed while another build was active), or
+     * falls back to an unsaved team when that team no longer exists (deleted,
+     * or an imported build from another device).
+     */
+    refreshBuildTeam(characterId) {
+      const character = this.characters[characterId];
+      if (!character?.activeTeamId) {
+        return;
+      }
+      const saved = readSavedTeams(character.savedTeams).find((team) => team.id === character.activeTeamId);
+      if (saved) {
+        character.teamBuffs = teamBuffsWithTeam(character.teamBuffs, saved.team);
+      } else {
+        character.activeTeamId = null;
+      }
     },
     hardSetState(data) {
       this.characters = data.characters;

@@ -1,37 +1,39 @@
 <template>
-  <h3 v-if="variant !== 'v3'" class="text-2xl font-bold mb-4">Delete your data</h3>
+  <h3 v-if="variant !== 'v3'" class="text-2xl font-bold mb-4">{{ t("settings.delete.title") }}</h3>
 
   <div :class="variant === 'v3' ? 'bg-base-200 rounded-xl p-4' : 'card card-bordered card-compact bg-base-100 shadow mb-2'">
     <div :class="variant === 'v3' ? 'flex flex-col gap-2' : 'card-body'">
-      <h3 v-if="variant !== 'v3'" class="card-title">Delete your data</h3>
+      <h3 v-if="variant !== 'v3'" class="card-title">{{ t("settings.delete.title") }}</h3>
       <span v-else class="text-[.65rem] font-bold uppercase tracking-wider opacity-50">
-        Danger Zone
+        {{ t("nav.dangerZone") }}
       </span>
-      <p :class="{ 'text-sm opacity-70': variant === 'v3' }">This will reset your data to a blank state.</p>
+      <p :class="{ 'text-sm opacity-70': variant === 'v3' }">{{ t("settings.delete.description") }}</p>
       <button @click="confirmDelete" class="btn btn-error" :class="{ 'btn-sm self-start': variant === 'v3' }">
-        Delete
+        {{ t("settings.delete.button") }}
       </button>
       <div class="divider my-1"></div>
       <p :class="{ 'text-sm opacity-70': variant === 'v3' }">
-        Delete only your echoes. Characters, weapons, buffs, rotations, teams and settings stay;
-        echo slots in every character build are emptied and echo presets are removed.
+        {{ t("fork.delete.echoesBody") }}
       </p>
       <button
         @click="confirmDeleteEchoes"
         class="btn btn-error btn-outline"
         :class="{ 'btn-sm self-start': variant === 'v3' }"
         data-test-delete-all-echoes>
-        Delete all echoes
+        {{ t("fork.delete.echoesButton") }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { useToast } from "../composables/useToast";
 import { useConfirm } from "../composables/useConfirm";
 import { clearAllEchoes, clearAllUserData } from "../utils/settingsBackup";
 import { useInventoryStore } from "../stores/inventory";
+
+const { t } = useUiText();
 
 withDefaults(defineProps<{ variant?: "legacy" | "v3" }>(), {
   variant: "legacy",
@@ -45,15 +47,15 @@ const inventoryStore = useInventoryStore();
  * Confirms the deletion of user data
  */
 async function confirmDelete() {
-  const confirmed = await confirm("Do you really want to delete everything?", {
-    title: "Delete your data",
+  const confirmed = await confirm(t("settings.delete.confirm"), {
+    title: t("settings.delete.title"),
     confirmLabel: "Delete",
     variant: "error",
   });
   if (!confirmed) return;
 
   clearAllUserData();
-  showToast("Your data has been deleted!", "success");
+  showToast(t("settings.toast.deleted"), "success");
   window.setTimeout(() => location.reload(), 1500);
 }
 

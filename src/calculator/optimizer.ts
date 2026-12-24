@@ -1,4 +1,5 @@
 // Import necessary functions and types
+import type { EnemyVulnerability } from "../enemies/vulnerability";
 import { getAttackData } from "../characters/characters";
 import { getCombinedEchoStats } from "../echoes/stats";
 import {
@@ -122,6 +123,7 @@ export type OptimizerEmptyReason =
   | "filtered"
   | "none-found";
 
+/** In English; screens show the `optimizer.empty.<reason>` message in the language showing. */
 export const OPTIMIZER_EMPTY_REASON_MESSAGES: Record<
   OptimizerEmptyReason,
   string
@@ -421,6 +423,9 @@ export interface OptimizerContext {
 
   // Enemy data
   enemyLevel: number;
+  enemyBaseDef?: number;
+  /** The picked enemy's damage-taken bonus (#827), resolved on the main thread. */
+  enemyVulnerability?: EnemyVulnerability | null;
   enemyResist: number;
   enemyType: string;
   isSpectroFrazzleEnabled: boolean;
@@ -661,6 +666,8 @@ export function buildOptimizerCalculationContext(
     context.character,
     context.enemyType,
     context.strainStacks,
+    context.enemyBaseDef,
+    context.enemyVulnerability ?? null,
   );
 }
 
@@ -1009,6 +1016,8 @@ export function optimize(
       talent: attackInfo?.talent,
       type: attackInfo.type,
       subType: attackInfo.subType,
+      elementalTuneBreak: attackInfo?.elementalTuneBreak,
+      talentRef: attackInfo?.talentRef,
       element: attackInfo.element,
       attribute: attackInfo?.attribute ?? null,
       alwaysCrit: attackInfo?.alwaysCrit ?? false,

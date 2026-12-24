@@ -16,6 +16,7 @@ import { useCharacterStore } from "./stores/character";
 import { useInventoryStore } from "./stores/inventory";
 import { reportClassicUiSession } from "./composables/useClassicUi";
 import { applyAppTheme } from "./composables/useTheme";
+import { i18n } from "./i18n/ui";
 
 import HomeView from "./pages/HomeView.vue";
 import UpdatesView from "./pages/UpdatesView.vue";
@@ -68,6 +69,7 @@ const routes = [
   { path: "/teams", component: TeamRotationsView, name: "TeamRotationsView" },
   { path: "/characters", component: CharactersView, name: "CharactersView" },
   { path: "/scanners", component: ScannersView, name: "ScannersView" },
+  // Tacet Forge: no /login (upstream's private Discord sign-in needs its server).
 ];
 
 const router = createRouter({
@@ -113,7 +115,7 @@ function startApp() {
     }),
   );
 
-  const app = createApp(App).use(pinia).use(router).use(FloatingVue);
+  const app = createApp(App).use(pinia).use(router).use(FloatingVue).use(i18n);
   // Tacet Forge: tooltip HTML may contain values from user data (e.g. an
   // imported backup), so it's sanitized before floating-vue renders it.
   app.directive("tooltip", {

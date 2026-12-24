@@ -1,0 +1,53 @@
+{
+  "nav": {
+    "characters": "Characters",
+    "weapons": "Weapons",
+    "yourWeapons": "Your weapons",
+    "displayOptions": "Display options"
+  },
+  "backup": {
+    "chooseFileAria": "Choose a JSON file to load into the echo import box",
+    "chooseFile": "Choose JSON file…",
+    "overwriteWarning": "This replaces all of your existing data. The backup is checked first, and your current data is kept so you can undo the last import.",
+    "undoTitle": "Undo last import",
+    "undoBody": "Your data from before the backup import on {date} is kept. Put it back, or download it as a backup file.",
+    "undoButton": "Undo last import",
+    "undoDownload": "Download pre-import data"
+  },
+  "delete": {
+    "echoesBody": "Delete only your echoes. Characters, weapons, buffs, rotations, teams and settings stay; echo slots in every character build are emptied and echo presets are removed.",
+    "echoesButton": "Delete all echoes"
+  },
+  "buffs": {
+    "changeAll": "Change all character buffs"
+  },
+  "duplicates": {
+    "removeTip": "Delete extra copies of exact duplicates, keeping one of each (copies on a character, in a preset or locked are always kept)",
+    "remove": "Remove duplicates",
+    "olderCopy": "Likely older copy"
+  },
+  "weaponSearch": {
+    "progress": "Weapon {n} of {total}",
+    "rank": "R{rank}",
+    "rankLevel": "R{rank} · Lv {level}",
+    "currentWeapon": "your current weapon",
+    "nowOn": "now on {name}"
+  },
+  "scanners": {
+    "intro": "Import a character's echoes from a Discord bot build card, or add echoes by hand from your inventory.",
+    "questions": "Questions or problems?",
+    "openIssue": "Open an issue on GitHub"
+  },
+  "credits": {
+    "aboutTitle": "About this version",
+    "basedOn": "is based on",
+    "license": "by {'@'}LavaSnake and contributors. This is a modified version, licensed under the GNU GPL v3 like the original; see CHANGES.md in the source for what changed.",
+    "sourceTitle": "Browse the source",
+    "sourceBody": "Read the code or report a bug on GitHub.",
+    "onGithub": "{app} on GitHub"
+  },
+  "guides": {
+    "noResults": "No guides match “{query}”. Try another word, or",
+    "askGithub": "ask on GitHub"
+  }
+}

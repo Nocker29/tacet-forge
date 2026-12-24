@@ -9,7 +9,7 @@
         <img
           src="https://ryanbenson.github.io/wuthering-waves-assets/images/echoes.png"
           class="size-7"
-          alt="Your Echoes" />
+          :alt="t('nav.echoes')" />
       </a>
     </li>
     <li>
@@ -20,7 +20,6 @@
         data-test-inventory-nav="presets">
         <svg width="24" height="24" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" class="preset-icon">
           <g class="layer">
-            <title>Layer 1</title>
             <g id="SVGRepo_bgCarrier" stroke-width="0"/>
             <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"/>
             <g id="SVGRepo_iconCarrier">
@@ -39,14 +38,19 @@
         :class="{ active: curScreen === 'weapons' }"
         class="p-0 flex justify-center min-w-[48px] min-h-[48px] mr-2"
         data-test-inventory-nav="weapons">
-        <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/T_IconAchv_014.png" class="size-7" alt="Your Weapons" />
+        <img src="https://ryanbenson.github.io/wuthering-waves-assets/images/T_IconAchv_014.png" class="size-7" :alt="t('fork.nav.yourWeapons')" />
       </a>
     </li>
   </ul>
 </template>
 
 <script>
+import { useUiText } from "../../i18n/ui";
+
 export default {
+  setup() {
+    return useUiText();
+  },
   name: "InventorySubNav",
   props: {
     screen: {

@@ -22,8 +22,8 @@ describe("RotationFrameTiming", () => {
     });
     expect(container.querySelector("[data-test-rotation-frame-length]")?.textContent).toContain("10.00s");
     // 1,000,000 over 10s of game time, and over the typed 20s.
-    expect(container.querySelector("[data-test-rotation-frame-dps]")?.textContent).toBe((100_000).toLocaleString());
-    expect(container.querySelector("[data-test-rotation-typed-dps]")?.textContent).toBe((50_000).toLocaleString());
+    expect(container.querySelector("[data-test-rotation-frame-dps]")?.textContent).toBe((100_000).toLocaleString("en"));
+    expect(container.querySelector("[data-test-rotation-typed-dps]")?.textContent).toBe((50_000).toLocaleString("en"));
     expect(getByText(/300f stopped/)).toBeTruthy();
     expect(getByText("wuwalab").getAttribute("href")).toBe("https://wuwalab.com");
     expect(container.querySelector("[data-test-rotation-frame-hint]")?.textContent).toContain("to set how it ends");

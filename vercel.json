@@ -1,4 +1,10 @@
 {
+  "functions": {
+    "api/agent/chat.ts": {
+      "maxDuration": 60,
+      "includeFiles": "api/_lib/agent/generated/**"
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/" }
   ],

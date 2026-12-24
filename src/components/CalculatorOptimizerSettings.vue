@@ -4,7 +4,7 @@
     <OptimizerProtectedCharacters :character="character" :set-filters="setFilters" />
     <div class="form-control mt-2">
       <label class="label">
-        <h3>Loadout format</h3>
+        <h3>{{ t("optimizer.settings.loadoutFormat") }}</h3>
       </label>
       <div class="join">
         <input
@@ -13,7 +13,7 @@
           class="join-item btn btn-sm"
           type="radio"
           name="loadout-format"
-          aria-label="Any"
+          :aria-label="t('optimizer.settings.any')"
           data-test-optimizer-loadout-format-any />
         <input
           v-model="loadoutFormat"
@@ -35,12 +35,9 @@
     </div>
     <div class="form-control mt-2">
       <label class="label flex-col items-start gap-1">
-        <h3>Worker count</h3>
+        <h3>{{ t("optimizer.settings.workers") }}</h3>
         <span class="text-sm text-neutral-content">
-          Background threads used to search echo loadouts. More workers
-          finish faster but use more CPU, battery, and memory — going above
-          your device's CPU core count usually won't help. This also applies
-          in Settings → Preferences.
+          {{ t("optimizer.settings.workersHint") }}
         </span>
       </label>
       <div class="join">
@@ -60,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { ref, computed, watch, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import {
@@ -73,6 +71,8 @@ import {
   resolveOptimizerWorkerCount,
   type OptimizerWorkerCount,
 } from "../utils/optimizerPreferences";
+
+const { t } = useUiText();
 
 defineOptions({ name: "CalculatorOptimizerSettings" });
 

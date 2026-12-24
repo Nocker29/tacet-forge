@@ -1,6 +1,6 @@
 <template>
   <ul class="menu w-56">
-    <li class="menu-title text-xs">Density</li>
+    <li class="menu-title text-xs">{{ t("settings.density") }}</li>
     <li v-for="option in densityOptions" :key="option.value">
       <button
         type="button"
@@ -22,8 +22,8 @@
       </button>
     </li>
     <template v-if="showInterface">
-      <li class="menu-title text-xs mt-2">Interface</li>
-      <li v-for="option in uiOptions" :key="option.label">
+      <li class="menu-title text-xs mt-2">{{ t("settings.interface") }}</li>
+      <li v-for="option in uiOptions" :key="String(option.classic)">
         <button
           type="button"
           class="gap-3 px-2"
@@ -48,9 +48,12 @@
 </template>
 
 <script setup lang="ts">
+import { useUiText } from "../i18n/ui";
 import { onMounted } from "vue";
 import { useUiDensity, type UiDensity } from "../composables/useUiDensity";
 import { useClassicUi } from "../composables/useClassicUi";
+
+const { t } = useUiText();
 
 // The density and interface lists (Tacet Forge ships one dark theme, so no
 // theme list), shared by ThemeChooser.vue's
@@ -64,15 +67,15 @@ withDefaults(defineProps<{ showInterface?: boolean }>(), { showInterface: true }
 const { density, setDensity, initDensity } = useUiDensity();
 
 const densityOptions: Array<{ value: UiDensity; label: string }> = [
-  { value: "comfy", label: "Comfy" },
-  { value: "compact", label: "Compact" },
+  { value: "comfy", get label() { return t("settings.densityComfy"); } },
+  { value: "compact", get label() { return t("settings.densityCompact"); } },
 ];
 
 // v3 is the default; classic is an opt-in until it's retired (ADR 0038).
 const { isClassicUi, setClassicUi } = useClassicUi();
 const uiOptions = [
-  { classic: false, label: "v3 (default)" },
-  { classic: true, label: "Classic" },
+  { classic: false, get label() { return t("settings.uiV3"); } },
+  { classic: true, get label() { return t("settings.uiClassic"); } },
 ];
 
 function chooseDensity(next: UiDensity) {

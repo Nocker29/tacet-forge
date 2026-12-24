@@ -39,11 +39,13 @@ describe("Calculator Rotations", () => {
     // CalculatorRotation.vue's addAction -> toggleEdit()), so there's no
     // need to click into it first; doing so would just toggle it shut again
     cy.get(`[data-test-rotation-action-add="Test001"]`).click();
-    cy.get(`[data-test-rotation-action-by-attack-key="none"]`).should(
+    cy.get(`[data-test-rotation-action-by-attack-key="none"]`).scrollIntoView().should(
       "be.visible",
     );
     // find and change the skill used
-    cy.get(`[data-test-rotation-action-skill-input="none"]`).should(
+    // The new action's editor can open below the screen's scroll area (CI's
+    // runner lays out taller), so scroll to it as a player would.
+    cy.get(`[data-test-rotation-action-skill-input="none"]`).scrollIntoView().should(
       "be.visible",
     );
     cy.richSelect(
@@ -52,11 +54,13 @@ describe("Calculator Rotations", () => {
     );
     // create second action
     cy.get(`[data-test-rotation-action-add="Test001"]`).click();
-    cy.get(`[data-test-rotation-action-by-attack-key="none"]`).should(
+    cy.get(`[data-test-rotation-action-by-attack-key="none"]`).scrollIntoView().should(
       "be.visible",
     );
     // find and change the skill used
-    cy.get(`[data-test-rotation-action-skill-input="none"]`).should(
+    // The new action's editor can open below the screen's scroll area (CI's
+    // runner lays out taller), so scroll to it as a player would.
+    cy.get(`[data-test-rotation-action-skill-input="none"]`).scrollIntoView().should(
       "be.visible",
     );
     cy.richSelect(
@@ -139,7 +143,9 @@ describe("Calculator Rotations", () => {
       .clear()
       .type("BuffPanelTest");
     cy.get(`[data-test-rotation-action-add="BuffPanelTest"]`).click();
-    cy.get(`[data-test-rotation-action-skill-input="none"]`).should(
+    // The new action's editor can open below the screen's scroll area (CI's
+    // runner lays out taller), so scroll to it as a player would.
+    cy.get(`[data-test-rotation-action-skill-input="none"]`).scrollIntoView().should(
       "be.visible",
     );
     cy.richSelect(
@@ -219,6 +225,28 @@ describe("Calculator Rotations", () => {
     cy.get("@action1")
       .find("[data-test-rotation-action-sync-status]")
       .should("not.contain.text", "Fully customized");
+  });
+
+  it("should ask before deleting a rotation: Cancel keeps it, Delete removes it", () => {
+    cy.richSelect("[data-test-character-select]", "Carlotta");
+    cy.get(".character__self-buffs").should("be.visible");
+    cy.get('[data-test-calculator-nav="rotations"]').click();
+    cy.get(`[data-test-rotations-action="create"]`).click();
+    cy.get(`[data-test-rotation-item-by-name="Untitled Rotation"]`).click();
+
+    // The editor's Delete button emits rotation-delete; every delete path
+    // goes through CalculatorRotations' confirm dialog.
+    const deleteButton = `[data-test-rotation-action-delete="Untitled Rotation"]`;
+    cy.get(deleteButton).scrollIntoView().click();
+    cy.get(".confirm-dialog", { timeout: 10000 }).should("be.visible");
+    cy.get(".confirm-dialog .modal-action").contains("button", "Cancel").click();
+    cy.get(".confirm-dialog").should("not.be.visible");
+    cy.get(`[data-test-rotation-item-by-name="Untitled Rotation"]`).should("exist");
+
+    cy.get(deleteButton).scrollIntoView().click();
+    cy.get(".confirm-dialog", { timeout: 10000 }).should("be.visible");
+    cy.get(".confirm-dialog .modal-action").contains("button", "Delete").click();
+    cy.get(`[data-test-rotation-item-by-name="Untitled Rotation"]`).should("not.exist");
   });
 });
 
