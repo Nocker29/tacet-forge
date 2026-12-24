@@ -1,7 +1,9 @@
 // Each page sets its own tab title, and the calculator, which uses the
 // site-wide one from index.html, gets it back when you return.
-const SUFFIX = " — Wuthering Waves Calculator & Optimizer";
-const BASE_TITLE = "Wuthering Waves Calculator & Optimizer";
+// Tacet Forge: pages end in the fork's name (brandTitle in useDocumentTitle.ts),
+// and index.html's site-wide title names it too.
+const SUFFIX = " — Tacet Forge";
+const BASE_TITLE = "Tacet Forge — Wuthering Waves Calculator & Optimizer";
 
 const pages = [
   { path: "/updates", title: "Updates" },

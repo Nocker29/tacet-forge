@@ -42,18 +42,15 @@ describe("v3 nav", () => {
     cy.get('[data-test-inventory-nav="presets"]').should("be.visible");
   });
 
-  it("links to the Scanners page, which sends people to wavescan.app", () => {
+  // Tacet Forge: Wavescan is off (src/utils/forkFeatures.ts), so the Scanners
+  // page offers the build card import only, with no link to wavescan.app.
+  it("links to the Scanners page, which offers the build card import", () => {
     visitV3("/");
     cy.get("[data-test-nav-wavescan]").click();
     cy.location("pathname").should("eq", "/scanners");
-    cy.get("[data-test-scanners-get-wavescan]")
-      .should("have.attr", "href", "https://wavescan.app")
-      .and("have.attr", "target", "_blank");
-
-    // "I already have a file" opens Settings on the Wavescan section.
-    cy.get("[data-test-scanners-import]").click();
-    cy.location("pathname").should("eq", "/settings");
-    cy.get("[data-test-wavescan-paste]").should("be.visible");
+    cy.get('[data-test-scanners-option="build-card"]').should("exist");
+    cy.get("[data-test-scanners-get-wavescan]").should("not.exist");
+    cy.get("[data-test-scanners-import]").should("not.exist");
   });
 
   it("uses a section switcher and a bottom bar on phones", () => {
@@ -83,27 +80,23 @@ describe("v3 nav", () => {
     cy.get("[data-test-nav-bottom-more]").should("contain", "Scanners");
   });
 
-  it("keeps the theme under More → Appearance on phones", () => {
+  // Tacet Forge: one dark theme, so Appearance holds the density options only.
+  it("keeps the display options under More → Appearance on phones, with no theme list", () => {
     cy.viewport(390, 844);
     visitV3("/settings");
-    cy.get('[aria-label="Change Theme"]').should("not.exist");
+    cy.get('[aria-label="Display options"]').should("not.exist");
 
     cy.get("[data-test-nav-bottom-more]").click();
     cy.get("[data-test-options-appearance]").click();
     cy.get("[data-test-options-appearance-panel]").should("be.visible");
     cy.get("[data-test-options-settings]").should("not.be.visible");
     cy.get('[data-test-options-appearance-panel] [data-set-ui]').should("not.exist");
-    cy.get('[data-set-theme="light"]').click();
-    cy.get("html").should("have.attr", "data-theme", "light");
-    // Still open, so you can try another.
-    cy.get('[data-set-theme="dark"]').should("be.visible");
+    cy.get("[data-set-theme]").should("not.exist");
+    cy.get("[data-test-options-appearance-panel] [data-set-density]").should("have.length.at.least", 2);
+    cy.get("html").should("have.attr", "data-theme", "dark");
 
     cy.get("[data-test-options-appearance-back]").click();
     cy.get("[data-test-options-settings]").should("be.visible");
-
-    // The saved theme still applies on phones without opening the menu.
-    cy.reload();
-    cy.get("html").should("have.attr", "data-theme", "light");
   });
 
   it("marks Scanners as new in the rail and the More menu until it expires", () => {

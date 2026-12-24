@@ -52,11 +52,12 @@ describe("Guides", () => {
     cy.get(".screen--character").should("be.visible");
   });
 
+  // Tacet Forge: Wavescan is off, so this follows another section link.
   it("scrolls to the section a link names", () => {
     visitV3("/info/guides");
-    cy.get('[data-test-guides-category="echoes"]').contains("Scan with Wavescan").click();
-    cy.location("hash").should("eq", "#wavescan");
-    cy.get("#wavescan").should(($el) => {
+    cy.get('[data-test-guides-category="optimize"]').contains("When the Optimizer is slow").click();
+    cy.location("hash").should("eq", "#slow");
+    cy.get("#slow").should(($el) => {
       expect($el[0].getBoundingClientRect().top).to.be.lessThan(200);
     });
   });

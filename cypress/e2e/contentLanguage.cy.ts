@@ -70,7 +70,9 @@ describe("Languages", () => {
     cy.get('[data-test-workspace-buff-card="Deconstruction"]')
       .should("contain.text", "Deconstruction")
       .find("[data-test-kit-untranslated] a")
-      .should("have.length", 2);
+      // Tacet Forge: one link, to this fork's GitHub issues (no upstream Discord).
+      .should("have.length", 1)
+      .and("have.attr", "href", "https://github.com/Nocker29/tacet-forge/issues");
     cy.get('[data-test-workspace-buff-card="InherentSkillFlawlessPurity"] [data-test-kit-untranslated]').should("not.exist");
 
     // The "Sequence Node N:" prefix is app text, in the same language (#784).
@@ -271,7 +273,12 @@ describe("Languages", () => {
     cy.get("[data-test-nav-calculator]").should("contain.text", "計算機");
     cy.get('[data-test-settings-nav="preferences"]').should("contain.text", "環境設定");
     cy.contains("クラシックUIを使う").should("be.visible");
-    cy.get("[data-test-ui-translation-note]").should("contain.text", "機械翻訳").find("a").should("have.length", 2);
+    // Tacet Forge: one link, to this fork's GitHub issues (no upstream Discord).
+    cy.get("[data-test-ui-translation-note]")
+      .should("contain.text", "機械翻訳")
+      .find("a")
+      .should("have.length", 1)
+      .and("have.attr", "href", "https://github.com/Nocker29/tacet-forge/issues");
     cy.get("html").should("have.attr", "lang", "ja");
   });
 
@@ -477,7 +484,8 @@ describe("Languages", () => {
   it("shows the Inventory in Japanese", () => {
     // An empty inventory first: its "ways to fill it" cards.
     visit("/inventory", { config: { language: "ja" }, labs: {} });
-    cy.get("[data-test-inventory-empty-state]").should("contain.text", "所持品は空です").and("contain.text", "画面を共有");
+    // Tacet Forge: the screen scanner is off, so the build card is the way offered.
+    cy.get("[data-test-inventory-empty-state]").should("contain.text", "所持品は空です").and("contain.text", "Discordのビルドカード");
 
     const echo = {
       echoId: "ja-echo",
@@ -498,41 +506,25 @@ describe("Languages", () => {
     cy.get("[data-test-bulk-clear]").should("contain.text", "選択を解除");
   });
 
-  it("shows the Scanners page and the echo scanner in Japanese", () => {
+  // Tacet Forge: Wavescan and the screen scanner are off (src/utils/forkFeatures.ts),
+  // so the page offers the build card import, in Japanese.
+  it("shows the Scanners page and the build card import in Japanese", () => {
     visit("/scanners", { config: { language: "ja" }, labs: {} });
     cy.get("h1").should("contain.text", "音骸を手入力せずに取り込む");
-    cy.get('[data-test-scanners-option="wavescan"]').should("contain.text", "最速");
+    cy.get('[data-test-scanners-option="build-card"]').should("contain.text", "Discordのビルドカード");
+    cy.get('[data-test-scanners-option="wavescan"]').should("not.exist");
     cy.get('[data-test-scanners-section="privacy"]').should("contain.text", "プライバシーポリシー");
-    cy.get("[data-test-scanners-open-scanner]").should("contain.text", "スキャナーを開く").click();
+    cy.get("[data-test-scanners-open-importer]").should("contain.text", "ビルドカードを取り込む").click();
     cy.location("pathname").should("eq", "/inventory");
-    // The scanner opens on its guide the first time; "Got it" leads to the start screen.
-    cy.get("dialog[open]").should("contain.text", "音骸のスキャン方法");
-    cy.get("dialog[open]").contains("button", "わかった").click();
-    cy.get("dialog[open]").should("contain.text", "ゲームから音骸をスキャン").and("contain.text", "画面を共有（ライブ）");
+    cy.get("dialog[open]").should("contain.text", "/create");
   });
 
-  it("shows the Wavescan import in Japanese", () => {
+  // Tacet Forge: Wavescan is off, so Settings has no Wavescan section in any language.
+  it("has no Wavescan import in Japanese either", () => {
     visit("/settings?section=wavescan", { config: { language: "ja" }, labs: {} });
-    const row = {
-      scanId: "scan-1",
-      echo: "ReminiscenceSuhsintheInevitable",
-      echoSet: "HeartofSwornVigil",
-      cost: 4,
-      rank: 5,
-      level: 25,
-      stat: "CritDMG",
-      substats: [{ type: "CritRate", value: 7.5 }],
-      equippedBy: "Carlotta",
-    };
-    cy.get("[data-test-wavescan-paste]").type(JSON.stringify({ format: "WutheringToolsScan", version: 1, echoes: [row] }), {
-      delay: 0,
-      parseSpecialCharSequences: false,
-    });
-    cy.get("[data-test-wavescan-paste-button]").should("contain.text", "貼り付けたデータを読み込む").click();
-    cy.get("[data-test-wavescan-echoes]").should("contain.text", "取り込める音骸").and("contain.text", "所持品に追加");
-    cy.get("[data-test-wavescan-loadouts]").should("contain.text", "装備中の音骸");
-    cy.get("[data-test-wavescan-loadout-slot-label]").first().should("contain.text", "メイン音骸");
-    cy.get("[data-test-wavescan-import-echoes]").should("contain.text", "音骸を取り込む");
+    cy.get('[data-test-settings-nav="backup-restore"]').should("contain.text", "バックアップと復元");
+    cy.get('[data-test-settings-nav="wavescan"]').should("not.exist");
+    cy.get("[data-test-wavescan-paste]").should("not.exist");
   });
 
   it("shows the enemy settings in Japanese", () => {

@@ -44,13 +44,16 @@ describe("Settings Workspace (v3 UI)", () => {
     cy.get("[data-test-nav-section-title]").should("have.text", "Backup & Restore");
   });
 
-  it("opens the Wavescan section from the Scanners page's link", () => {
+  // Tacet Forge: Wavescan is off (src/utils/forkFeatures.ts), so Settings has no
+  // Wavescan section and an old link to it lands on the settings as usual.
+  it("has no Wavescan section, even from an old link", () => {
     cy.visit("/settings?section=wavescan", {
       onBeforeLoad(win) {
         win.localStorage.setItem("settings", JSON.stringify({ config: {}, labs: {} }));
       },
     });
-    cy.get('[data-test-settings-nav="wavescan"]').should("have.attr", "aria-current", "page");
+    cy.get('[data-test-settings-nav="backup-restore"]').should("exist");
+    cy.get('[data-test-settings-nav="wavescan"]').should("not.exist");
   });
 
   it("exports data via download and copy", () => {
@@ -81,7 +84,9 @@ describe("Settings Workspace (v3 UI)", () => {
     cy.get("[data-test-import-raw-button]").click();
     cy.contains("Import preview").should("be.visible");
     cy.contains("button", "Overwrite my data").click();
-    cy.contains("Your data has been overwritten!").should("be.visible");
+    // Tacet Forge: the import keeps an undo copy of the old data; the success
+    // toast is short-lived (the page reloads 1.5 s later), so check the effect.
+    cy.window().its("localStorage").invoke("getItem", "tacetForgeUndoImport").should("not.be.null");
   });
 
 });
